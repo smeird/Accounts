@@ -178,15 +178,17 @@ class CategoryTag {
      * ensuring changes in tagging are reflected in categorisation.
      * Returns the number of transactions that were categorised.
      */
-    public static function applyToAccountTransactions(int $accountId): int {
+    public static function applyToAccountTransactions(int $accountId, ?int $transactionId = null): int {
         $db = Database::getConnection();
         $categoryLookup = '(SELECT ct.category_id FROM category_tags ct '
             . 'WHERE ct.tag_id = transactions.tag_id ORDER BY ct.category_id LIMIT 1)';
         $sql = 'UPDATE transactions SET category_id = ' . $categoryLookup . ' '
              . 'WHERE account_id = :acc AND tag_id IS NOT NULL AND transfer_id IS NULL '
              . 'AND COALESCE(category_id, -1) != COALESCE(' . $categoryLookup . ', -1)';
+        $params = ['acc' => $accountId];
+        if ($transactionId !== null) { $sql .= ' AND id = :tx'; $params['tx'] = $transactionId; }
         $stmt = $db->prepare($sql);
-        $stmt->execute(['acc' => $accountId]);
+        $stmt->execute($params);
         return $stmt->rowCount();
     }
 

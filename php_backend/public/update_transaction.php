@@ -9,6 +9,8 @@ require_once __DIR__ . '/../models/Segment.php';
 require_once __DIR__ . '/../models/TransactionGroup.php';
 require_once __DIR__ . '/../models/Log.php';
 
+require_once __DIR__ . '/../services/AiTransactionTagger.php';
+
 header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -32,7 +34,9 @@ if (!$transactionId || !$accountId || !$description) {
     exit;
 }
 
+$db = Database::getConnection();
 try {
+    $db->beginTransaction();
     $sourceTransaction = Transaction::get((int)$transactionId);
     if (!$sourceTransaction || (int)$sourceTransaction['account_id'] !== (int)$accountId) {
         throw new InvalidArgumentException('Transaction does not belong to the supplied account');
@@ -48,6 +52,7 @@ try {
     }
     $tagChanged = false;
     $categoryChanged = false;
+    $mappingChanged = false;
 
     if ($groupId !== null) {
 
@@ -83,12 +88,7 @@ try {
             throw new InvalidArgumentException('Choose an active canonical tag.');
         }
         Transaction::setTag((int)$transactionId, (int)$tagId);
-        if ($sourceTransaction['transfer_id'] === null) {
-            $learnedAlias = Tag::learnTransactionAlias((int)$tagId, (string)$sourceTransaction['description'], $sourceTransaction['memo'], 'manual', (float)$sourceTransaction['amount']);
-            if ($learnedAlias['status'] === 'conflict') {
-                Log::write('Tag alias conflict while updating transaction ' . $transactionId . ': ' . json_encode($learnedAlias), 'WARNING');
-            }
-        }
+
         $tagChanged = true;
     }
 
@@ -97,34 +97,33 @@ try {
         if ($tagId) {
             $current = CategoryTag::getCategoryId((int)$tagId);
             if ($current !== $newCategory) {
-                if ($current !== null && $newCategory !== null) {
-                    CategoryTag::move($current, $newCategory, (int)$tagId);
-                } elseif ($current !== null && $newCategory === null) {
-                    CategoryTag::remove($current, (int)$tagId);
-                } elseif ($current === null && $newCategory !== null) {
-                    CategoryTag::add($newCategory, (int)$tagId);
-                }
+                CategoryTag::assign($newCategory, (int)$tagId);
+                $mappingChanged = true;
             }
         }
         Transaction::setCategory((int)$transactionId, $newCategory);
         $categoryChanged = true;
     }
 
-    $applied = $tagChanged ? Tag::applyToAllTransactions() : 0;
-    $categorised = ($tagChanged || $categoryChanged) ? CategoryTag::applyToAllTransactions() : 0;
-    $segmented = ($tagChanged || $categoryChanged) ? Segment::applyToTransactions() : 0;
+    $categorised = ($tagChanged || $categoryChanged) ? CategoryTag::applyToAccountTransactions((int)$accountId, (int)$transactionId) : 0;
+    $segmented = ($tagChanged || $categoryChanged) ? Segment::applyToTransactions($mappingChanged ? null : (int)$transactionId, $mappingChanged ? (int)$tagId : null) : 0;
 
+    $db->commit();
     echo json_encode([
         'status' => 'ok',
         'tag_id' => $tagId ? (int)$tagId : null,
         'group_id' => $groupId === '' ? null : ($groupId !== null ? (int)$groupId : null),
-        'auto_tagged' => $applied,
+        'rule_suggestion' => $tagId && (int)$sourceTransaction['tag_id'] !== (int)$tagId
+            ? AiTransactionTagger::forSession()->suggestManualRule($sourceTransaction, (int)$tagId) : null,
+        'auto_tagged' => 0,
         'auto_categorised' => $categorised,
         'auto_segmented' => $segmented
     ]);
 } catch (InvalidArgumentException $e) {
+    if ($db->inTransaction()) $db->rollBack();
     http_response_code(400); echo json_encode(['error'=>$e->getMessage()]);
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    if ($db->inTransaction()) $db->rollBack();
     http_response_code(500);
     Log::write('Update transaction error: ' . $e->getMessage(), 'ERROR');
     echo json_encode(['error' => 'Server error']);

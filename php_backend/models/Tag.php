@@ -359,109 +359,18 @@ class Tag {
             $stmt = $db->query("SELECT \"id\", \"keyword\" FROM \"tags\" WHERE \"status\" = 'active' AND \"keyword\" IS NOT NULL AND \"keyword\" != ''");
             self::$keywordCache = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
+        $candidate = null;
         foreach (self::$keywordCache as $row) {
-            if (stripos($text, $row['keyword']) !== false) {
-                $match = ['source' => 'keyword', 'alias_id' => null];
-                return (int)$row['id'];
+            $phrase = self::normalizeMatchPhrase($row['keyword']);
+            if ($phrase === '' || !str_contains(' ' . $normalizedText . ' ', ' ' . $phrase . ' ')) continue;
+            if ($candidate !== null && $candidate !== (int)$row['id']) {
+                $match = ['source' => 'ambiguous_keyword', 'alias_id' => null];
+                return null;
             }
+            $candidate = (int)$row['id'];
         }
-        return null;
-    }
-
-    /**
-     * Learn a conservative merchant alias from a transaction that a person or AI
-     * has assigned to a canonical tag. Existing aliases are never reassigned to a
-     * different tag: a conflict is returned for review instead.
-     *
-     * @return array{status:string,alias:?string,tag_id:int,existing_tag_id:?int,overlaps?:array}
-     */
-    public static function learnTransactionAlias(int $tagId, string $description, ?string $memo = null, string $origin = 'manual', ?float $amount = null): array {
-        $alias = self::buildReusableAlias($description, $memo);
-        $result = [
-            'status' => 'filtered',
-            'alias' => $alias,
-            'tag_id' => $tagId,
-            'existing_tag_id' => null,
-        ];
-        if ($alias === null) {
-            return $result;
-        }
-
-        $db = Database::getConnection();
-        $normalized = TagAlias::normalizeAlias($alias);
-        $direction = $amount === null || abs($amount) < 0.00001 ? 'any' : ($amount < 0 ? 'outgoing' : 'incoming');
-        $stmt = $db->prepare('SELECT "id", "tag_id" FROM "tag_aliases" WHERE "alias_normalized" = :alias AND "direction" = :direction LIMIT 1');
-        $stmt->execute(['alias' => $normalized, 'direction' => $direction]);
-        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($existing) {
-            $existingTagId = (int)$existing['tag_id'];
-            $result['existing_tag_id'] = $existingTagId;
-            if ($existingTagId !== $tagId) {
-                $result['status'] = 'conflict';
-                return $result;
-            }
-
-            // Learning collects evidence only. It must not silently reactivate
-            // or broaden a deliberately configured deterministic rule.
-            $result['status'] = 'existing';
-            return $result;
-        }
-
-        try {
-            $overlaps = TagAlias::overlapWarnings($alias, $tagId, $direction);
-            if (!empty($overlaps)) {
-                $result['status'] = 'overlap';
-                $result['overlaps'] = $overlaps;
-                return $result;
-            }
-            TagAlias::create($tagId, $alias, 'contains', true, self::normalizeOrigin($origin), null, 1, $direction);
-            self::clearMatchCaches();
-            $result['status'] = 'created';
-            return $result;
-        } catch (PDOException $e) {
-            // A concurrent request may have inserted the alias after our lookup.
-            $stmt->execute(['alias' => $normalized, 'direction' => $direction]);
-            $existing = $stmt->fetch(PDO::FETCH_ASSOC);
-            if ($existing) {
-                $existingTagId = (int)$existing['tag_id'];
-                $result['existing_tag_id'] = $existingTagId;
-                $result['status'] = $existingTagId === $tagId ? 'existing' : 'conflict';
-                self::clearMatchCaches();
-                return $result;
-            }
-            throw $e;
-        }
-    }
-
-    /**
-     * Derive a stable first merchant token while removing bank boilerplate,
-     * dates, card suffixes and reference numbers that change per transaction.
-     */
-    private static function buildReusableAlias(string $description, ?string $memo = null): ?string {
-        $text = trim($description . ' ' . (string)$memo);
-        $normalized = self::normalizeMatchPhrase($text);
-        if ($normalized === '') {
-            return null;
-        }
-
-        $generic = array_fill_keys([
-            'a', 'account', 'an', 'at', 'bank', 'banking', 'bacs', 'bill', 'card',
-            'cash', 'charge', 'contactless', 'credit', 'debit', 'deposit', 'direct',
-            'faster', 'from', 'klarna', 'mobile', 'monthly', 'online', 'order', 'payment',
-            'payments', 'paypal', 'pending', 'pos', 'purchase', 'receipt', 'received',
-            'recurring', 'ref', 'reference', 'refund', 'sent', 'square', 'standing',
-            'stripe', 'sumup', 'the', 'to', 'transaction', 'transfer', 'xfer', 'zettle'
-        ], true);
-        foreach (explode(' ', $normalized) as $token) {
-            if ($token === '' || isset($generic[$token]) || preg_match('/\d/', $token)) {
-                continue;
-            }
-            if (strlen($token) < 4 || strlen($token) > 60 || !preg_match('/\p{L}/u', $token)) {
-                continue;
-            }
-            return $token;
-        }
-        return null;
+        if ($candidate !== null) $match = ['source' => 'keyword', 'alias_id' => null];
+        return $candidate;
     }
 
     /**
@@ -620,17 +529,18 @@ class Tag {
         $db = Database::getConnection();
         $stmt = $db->prepare('SELECT "id", "description", "memo", "amount", "ofx_type" FROM "transactions" WHERE "account_id" = :acc AND "tag_id" IS NULL AND "transfer_id" IS NULL');
         $stmt->execute(['acc' => $accountId]);
-        $upd = $db->prepare('UPDATE "transactions" SET "tag_id" = :tag WHERE "id" = :id');
+        $upd = $db->prepare('UPDATE "transactions" SET "tag_id" = :tag WHERE "id" = :id AND tag_id IS NULL AND transfer_id IS NULL');
         $updated = 0;
         $aliasMatches = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $tx) {
             $match = null;
             $tagId = self::findMatch(self::buildMatchText($tx['description'], $tx['memo']), (float)$tx['amount'], $match);
-            if ($tagId === null && $tx['ofx_type'] === 'INT') {
+            if ($tagId === null && ($match['source'] ?? '') !== 'ambiguous_keyword' && $tx['ofx_type'] === 'INT') {
                 $tagId = self::getInterestChargeId();
             }
             if ($tagId !== null) {
                 $upd->execute(['tag' => $tagId, 'id' => $tx['id']]);
+                if (!$upd->rowCount()) continue;
                 $updated++;
                 if (($match['source'] ?? null) === 'alias' && !empty($match['alias_id'])) {
                     $aliasId = (int)$match['alias_id'];

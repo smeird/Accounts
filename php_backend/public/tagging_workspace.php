@@ -5,10 +5,16 @@ require_once __DIR__ . '/../services/TaggingWorkspaceService.php';
 require_once __DIR__ . '/../models/Log.php';
 
 header('Content-Type: application/json');
+header('Cache-Control: no-store');
 $service = new TaggingWorkspaceService();
+$inbox = new TaggingInbox(Database::getConnection());
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        if (isset($_GET['audit'])) { echo json_encode($inbox->audit()); exit; }
+        $query = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 150);
+        if (isset($_GET['pattern'])) { echo json_encode(['rows' => $inbox->preview((string)$_GET['pattern'], $query)]); exit; }
+        if (isset($_GET['inbox'])) { echo json_encode(['inbox' => $inbox->groups($query, 100)]); exit; }
         if (isset($_GET['similar'])) {
             echo json_encode(['tags' => $service->similarTags(mb_substr((string)($_GET['q'] ?? ''), 0, 100))]);
             exit;
@@ -47,12 +53,13 @@ try {
     } elseif ($action === 'merge_tag') {
         $result = $service->mergeTag((int)($data['source_id'] ?? 0), (int)($data['target_id'] ?? 0));
     } elseif ($action === 'resolve_inbox') {
-        $result = $service->resolveInbox(
-            (string)($data['alias'] ?? ''),
-            (int)($data['tag_id'] ?? 0),
-            (string)($data['direction'] ?? 'any'),
-            !empty($data['confirm_overlap'])
-        );
+        $result = $inbox->resolve($data['rows'] ?? [], (int)($data['tag_id'] ?? 0));
+        if (!empty($data['suggest_rule'])) {
+            require_once __DIR__ . '/../services/AiTransactionTagger.php';
+            $row = Transaction::get((int)$data['rows'][0]['id']);
+            $result['suggestion'] = $row && (int)$row['tag_id'] === (int)$data['tag_id']
+                ? AiTransactionTagger::forSession()->suggestManualRule($row, (int)$data['tag_id']) : null;
+        }
     } elseif ($action === 'start_fresh') {
         $result = $service->startFresh(
             (string)($data['confirmation'] ?? ''),

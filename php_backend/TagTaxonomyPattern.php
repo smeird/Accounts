@@ -28,6 +28,13 @@ class TagTaxonomyPattern {
         ];
     }
 
+    /** Inbox review keeps meaningful memo qualifiers such as Prime or Shopping. */
+    public static function reviewPhrase(string $description, ?string $memo): string {
+        $words = array_unique(array_merge(self::meaningfulTokens($description), self::meaningfulTokens((string)$memo)));
+        if (!$words) return self::fromTransaction($description, $memo, 0)['alias'];
+        return self::truncate(implode(' ', $words), 150);
+    }
+
     /** @return array<int,string> */
     private static function meaningfulTokens(string $value): array {
         $tokens = self::tokens($value);

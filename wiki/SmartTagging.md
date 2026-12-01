@@ -2,6 +2,14 @@
 
 Tagging keeps a small vocabulary of reporting purposes. Merchant wording belongs in matching rules: Tesco, Aldi and Sainsbury’s can all point to Groceries. Create a separate tag only when it supports a distinct budget, report or decision.
 
+## Resolve unmatched transactions
+
+Open **Organise → Tagging → Inbox**. Search checks descriptions and memos across the unmatched ledger. Groups show likely merchant wording and direction. Review the original entries, deselect exceptions, choose a tag and save. Each batch contains up to 250 entries. A changed entry cancels the entire save so you can review the current group.
+
+Select **Preview a reusable merchant rule after saving** to inspect a separate proposal. Check the direction, edit the phrase and inspect the matching transactions before activating it. Rules suggested from manual edits become available for future imports and tagging runs. Saving an individual transaction can also add a proposal to the session review queue under **AI & automation**. Reviewing proposals works without an OpenAI key.
+
+**Review last 90 days** shows unmatched coverage, frequent gaps, broad rules and wording that would have depended on legacy substring matching. Legacy keywords now match whole words. Competing keyword destinations require review. The random sample lets you mark tagged entries correct, wrong or uncertain for this audit. Sample verdicts are temporary.
+
 ## Run a pass
 
 Open **Organise → Tagging → AI & automation** and select **Run smart tagging**. Configure the OpenAI API token in Settings first.

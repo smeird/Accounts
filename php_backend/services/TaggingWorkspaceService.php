@@ -9,6 +9,8 @@ require_once __DIR__ . '/../models/Setting.php';
 require_once __DIR__ . '/TaggingFreshStartService.php';
 require_once __DIR__ . '/../TagCatalogueSuggestions.php';
 
+require_once __DIR__ . '/TaggingInbox.php';
+
 class TaggingWorkspaceService {
     private PDO $db;
 
@@ -22,7 +24,7 @@ class TaggingWorkspaceService {
             'metrics' => $this->metrics(),
             'tags' => $this->activeTags(),
             'categories' => $this->categories(),
-            'inbox' => $this->inbox($inboxLimit),
+            'inbox' => (new TaggingInbox($this->db))->groups('', $inboxLimit),
             'automation' => [
                 'configured' => trim((string)(Setting::get('openai_api_token') ?? '')) !== '',
                 'model' => (string)(Setting::get('ai_model') ?? 'gpt-5-nano'),
@@ -110,46 +112,6 @@ class TaggingWorkspaceService {
         return Tag::merge($sourceId, $targetId);
     }
 
-    public function resolveInbox(string $alias, int $tagId, string $direction = 'any', bool $confirmOverlap = false): array {
-        $alias = trim($alias);
-        $direction = TagAlias::normalizeDirection($direction);
-        if ($alias === '' || mb_strlen($alias) > 150 || $tagId <= 0 || !TagAlias::tagExists($tagId)) {
-            throw new InvalidArgumentException('Choose an existing canonical tag for this transaction pattern.');
-        }
-
-        $normalized = TagAlias::normalizeAlias($alias);
-        $existing = $this->db->prepare(
-            'SELECT id, tag_id FROM tag_aliases WHERE alias_normalized = :alias AND direction = :direction LIMIT 1'
-        );
-        $existing->execute(['alias' => $normalized, 'direction' => $direction]);
-        $rule = $existing->fetch(PDO::FETCH_ASSOC);
-        if ($rule && (int)$rule['tag_id'] !== $tagId) {
-            throw new InvalidArgumentException('That transaction wording already belongs to another canonical tag. Review it in Rules.');
-        }
-        $overlaps = TagAlias::overlapWarnings($alias, $tagId, $direction, $rule ? (int)$rule['id'] : null);
-        if (!$confirmOverlap && !empty($overlaps)) {
-            return [
-                'requires_confirmation' => true,
-                'overlaps' => $overlaps,
-                'tagged' => 0,
-                'categorised' => 0,
-                'segmented' => 0,
-            ];
-        }
-        if ($rule) {
-            $activate = $this->db->prepare("UPDATE tag_aliases SET active = 1, match_type = 'contains' WHERE id = :id");
-            $activate->execute(['id' => (int)$rule['id']]);
-        } else {
-            TagAlias::create($tagId, $alias, 'contains', true, 'manual', null, 1, $direction);
-        }
-
-        Tag::clearMatchCaches();
-        $tagged = Tag::applyToAllTransactions();
-        $categorised = CategoryTag::applyToAllTransactions();
-        $segmented = Segment::applyToTransactions();
-        return ['tagged' => $tagged, 'categorised' => $categorised, 'segmented' => $segmented];
-    }
-
     public function startFresh(string $confirmation, ?string $createdBy = null): array {
         return (new TaggingFreshStartService($this->db))->reset($confirmation, $createdBy);
     }
@@ -216,20 +178,6 @@ class TaggingWorkspaceService {
         $rows = $this->db->query('SELECT id, name FROM categories ORDER BY name ASC, id ASC')->fetchAll(PDO::FETCH_ASSOC);
         return array_map(function(array $row): array {
             return ['id' => (int)$row['id'], 'name' => (string)$row['name']];
-        }, $rows);
-    }
-
-    private function inbox(int $limit): array {
-        $sql = 'SELECT description, memo, '
-            . "CASE WHEN amount < 0 THEN 'outgoing' WHEN amount > 0 THEN 'incoming' ELSE 'any' END AS direction, "
-            . 'COUNT(*) AS transaction_count, SUM(amount) AS total_amount, MAX(date) AS latest_date '
-            . 'FROM transactions WHERE tag_id IS NULL AND transfer_id IS NULL '
-            . 'GROUP BY description, memo, direction ORDER BY transaction_count DESC, latest_date DESC LIMIT ' . $limit;
-        $rows = $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
-        return array_map(function(array $row): array {
-            $row['transaction_count'] = (int)$row['transaction_count'];
-            $row['total_amount'] = (float)$row['total_amount'];
-            return $row;
         }, $rows);
     }
 

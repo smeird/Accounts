@@ -104,6 +104,7 @@
             controller = new AbortController();
             const params = new URLSearchParams({ options: '1', q: input.value.trim(), limit: '20' });
             if (aiOnly) params.set('ai_only', '1');
+            if (prefix === 'inbox') params.set('ordinary_only', '1');
             status.textContent = 'Searching canonical tags…';
             try {
                 const data = await requestJson(`../php_backend/public/tags.php?${params.toString()}`, { signal: controller.signal });
@@ -154,58 +155,59 @@
         document.getElementById('rules-broad').textContent = number(metrics.broad_rules);
     }
 
-    function inboxMatches(row, query) {
-        if (!query) return true;
-        return `${row.description || ''} ${row.memo || ''}`.toLocaleLowerCase('en-GB').includes(query);
-    }
-
-    function renderInbox() {
+    const inboxSearch = document.getElementById('inbox-search');
+    const workspaceUrl = '../php_backend/public/tagging_workspace.php';
+    let inboxRequest = 0;
+    let searchTimer;
+    function renderInbox(rows, query) {
         const host = document.getElementById('tagging-inbox');
-        const query = document.getElementById('inbox-search').value.trim().toLocaleLowerCase('en-GB');
-        const rows = (state.snapshot.inbox || []).filter(row => inboxMatches(row, query));
         host.replaceChildren();
-        if (!rows.length) {
-            host.appendChild(element('div', 'tagging-empty', query ? 'No unmatched wording matches this search.' : 'Nothing needs tagging. New imports will appear here only when saved rules cannot classify them.'));
-            return;
-        }
+        if (!rows.length) host.append(element('p', 'tagging-empty', query ? 'No unmatched wording found.' : 'No unmatched transactions.'));
         rows.forEach(row => {
             const article = element('article', 'tagging-inbox-row');
-            const identity = element('div');
-            identity.append(element('h3', '', row.description || 'No description'), element('p', '', row.memo || 'No additional memo'));
-            const scope = element('div');
-            scope.append(element('span', 'tagging-direction', row.direction === 'outgoing' ? 'Money leaving' : row.direction === 'incoming' ? 'Money arriving' : 'Either direction'), element('small', '', `Latest ${row.latest_date || '—'}`));
-            const totals = element('div');
-            const evidence={description_exact:row.description,memo_exact:row.memo||'',direction:row.direction==='incoming'?'income':'spending',transfer_scope:'exclude',ignored_scope:'exclude',label:`Unmatched ${row.description}`};
-            const count=element('strong');const countLink=element('a','transaction-drilldown-link',number(row.transaction_count));countLink.href=TransactionDrilldown.url(evidence);countLink.setAttribute('aria-label',`View ${row.transaction_count} unmatched transactions`);count.appendChild(countLink);
-            const total=element('small');const totalLink=element('a','transaction-drilldown-link',money(row.total_amount));totalLink.href=TransactionDrilldown.url(evidence);total.appendChild(totalLink);totals.append(count,total);
-            const button = element('button', 'tagging-primary', 'Resolve');
+            article.append(element('h3', '', row.phrase), element('span', '', row.direction),
+                element('span', '', `${number(row.transaction_count)} entries · ${money(row.total_amount)} · latest ${row.latest_date}`));
+            const button = element('button', 'tagging-primary', 'Review entries');
             button.type = 'button';
-            button.addEventListener('click', () => openInbox(row));
-            article.append(identity, scope, totals, button);
-            host.appendChild(article);
+            button.setAttribute('aria-label', `Review unmatched entries for ${row.phrase}`);
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                try {
+                    const data = await requestJson(workspaceUrl + '?' + new URLSearchParams({ pattern: row.key, q: query }));
+                    if (!data.rows.length) throw new Error('These entries have changed. Refresh the inbox.');
+                    state.currentInbox = data.rows;
+                    document.getElementById('inbox-dialog-copy').textContent = `${row.phrase} · ${row.direction}. Select the entries to tag in this batch of ${data.rows.length}.`;
+                    const list = document.getElementById('inbox-entries');
+                    list.replaceChildren();
+                    data.rows.forEach(entry => {
+                        const label = element('label');
+                        const check = element('input'); check.type = 'checkbox'; check.checked = true; check.value = entry.id;
+                        label.append(check, document.createTextNode(`${entry.date} · ${entry.description || ''} · ${entry.memo || ''} · ${money(entry.amount)}`));
+                        list.append(label);
+                    });
+                    const link = element('a', 'transaction-drilldown-link', 'View these ledger entries');
+                    link.href = TransactionDrilldown.url({ transaction_ids: data.rows.map(r => r.id), label: row.phrase });
+                    list.prepend(link);
+                    document.getElementById('inbox-suggest-rule').checked = false;
+                    inboxPicker.clear(true);
+                    document.getElementById('inbox-dialog').showModal();
+                } catch (error) { announce(error.message, 'error'); }
+                finally { button.disabled = false; }
+            });
+            article.append(button); host.append(article);
         });
     }
 
-    function openInbox(row) {
-        state.currentInbox = row;
-        document.getElementById('inbox-dialog-copy').textContent = `${row.transaction_count} transaction${Number(row.transaction_count) === 1 ? '' : 's'} use “${row.description}”. Choose the existing tag they should reuse.`;
-        inboxPicker.clear(true);
-        document.getElementById('inbox-dialog').showModal();
+    async function searchInbox() {
+        const seq = ++inboxRequest;
+        const query = inboxSearch.value.trim();
+        const data = await requestJson(workspaceUrl + '?' + new URLSearchParams({ inbox: '1', q: query }));
+        if (seq === inboxRequest && query === inboxSearch.value.trim()) renderInbox(data.inbox, query);
     }
-
-    document.getElementById('inbox-search').addEventListener('input', renderInbox);
-    async function resolveInboxPattern(selected, confirmOverlap) {
-        const response = await requestJson('../php_backend/public/tagging_workspace.php', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'resolve_inbox', alias: state.currentInbox.description, direction: state.currentInbox.direction, tag_id: selected.id, confirm_overlap: Boolean(confirmOverlap) })
-        });
-        if (response.result.requires_confirmation) {
-            const names = (response.result.overlaps || []).map(item => `${item.alias} → ${item.tag_name}`).join('\n');
-            if (!window.confirm(`This wording overlaps rules for another tag:\n\n${names}\n\nSave the more specific rule anyway?`)) return null;
-            return resolveInboxPattern(selected, true);
-        }
-        return response;
-    }
+    inboxSearch.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => searchInbox().catch(error => announce(error.message, 'error')), 220);
+    });
 
     document.getElementById('inbox-form').addEventListener('submit', async event => {
         if (event.submitter && event.submitter.value === 'cancel') return;
@@ -214,11 +216,59 @@
         if (!selected || !state.currentInbox) { announce('Choose an existing canonical tag.', 'error'); return; }
         const button = document.getElementById('inbox-submit'); button.disabled = true;
         try {
-            const response = await resolveInboxPattern(selected, false);
-            if (!response) return;
+            const checked = new Set(Array.from(document.querySelectorAll('#inbox-entries input:checked'), input => Number(input.value)));
+            const rows = state.currentInbox.filter(row => checked.has(row.id)).map(({ id, revision }) => ({ id, revision }));
+            if (!rows.length) throw new Error('Select at least one transaction.');
+            const suggest = document.getElementById('inbox-suggest-rule').checked;
+            const response = await requestJson(workspaceUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'resolve_inbox', rows, tag_id: selected.id, suggest_rule: suggest }) });
             document.getElementById('inbox-dialog').close();
             announce(`${number(response.result.tagged)} transactions tagged using ${selected.name}.`);
+            if (response.result.suggestion) openAiReview(response.result.suggestion);
+            else if (suggest) announce('Transactions saved. No reusable rule suggestion is available for this selection.', 'info');
             await loadSnapshot();
+        } catch (error) { announce(error.message, 'error'); }
+        finally { button.disabled = false; }
+    });
+
+    document.getElementById('tagging-audit').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            const audit = await requestJson(workspaceUrl + '?audit=1');
+            const host = document.getElementById('audit-results');
+            host.replaceChildren(); host.hidden = false;
+            const eligible = Number(audit.counts.eligible);
+            const missed = eligible - Number(audit.counts.tagged);
+            host.append(element('h3', '', 'Tagging audit'), element('p', '', `${audit.start} to ${audit.end} · ${number(missed)} of ${number(eligible)} eligible entries untagged${eligible ? ' (' + (100 * missed / eligible).toFixed(1) + '%)' : ''}. Transfers and IGNORE excluded.`));
+            function section(title) {
+                const panel = element('details');
+                panel.append(element('summary', '', title)); host.append(panel); return panel;
+            }
+            const gaps = section('Most frequent unmatched merchants');
+            audit.patterns.forEach(p => gaps.append(element('p', '', `${p.phrase} · ${p.direction} · ${number(p.transaction_count)} entries`)));
+            if (!audit.patterns.length) gaps.append(element('p', '', 'No unmatched merchants in this period.'));
+            const risks = section('Rules to inspect');
+            risks.append(element('h4', '', 'Single-word and generic payment rules by lifetime support'));
+            audit.rules.forEach(r => risks.append(element('p', '', `${r.alias} → ${r.name} · ${r.direction} · ${number(r.support_count)} support`)));
+            risks.append(element('h4', '', 'Legacy keyword matches under the former substring check'));
+            audit.keywords.forEach(k => risks.append(element('p', '', `${k.keyword} → ${k.name} · ${number(k.count)} potential matches · ${k.examples.join(' / ')}`)));
+            if (!audit.keywords.length) risks.append(element('p', '', 'No keyword-dependent wording found in this period.'));
+            const sample = section(`Check a random sample of ${audit.sample.length} tagged entries`);
+            const score = element('p', '', 'Choose a verdict for each entry. Verdicts last until you refresh this audit.');
+            sample.append(score);
+            audit.sample.forEach(row => {
+                const label = element('label');
+                const select = element('select');
+                ['Unreviewed', 'Correct', 'Wrong tag', 'Unsure'].forEach(v => select.add(new Option(v, v)));
+                label.append(document.createTextNode(`${row.date} · ${row.description || ''} · ${row.memo || ''} · ${money(row.amount)} → ${row.tag}`), select);
+                sample.append(label);
+                select.addEventListener('change', () => {
+                    const verdicts = Array.from(sample.querySelectorAll('select'), node => node.value);
+                    const count = v => verdicts.filter(value => value === v).length;
+                    score.textContent = `${count('Wrong tag')} wrong · ${count('Correct')} correct · ${count('Unsure')} unsure · ${count('Unreviewed')} remaining`;
+                });
+            });
         } catch (error) { announce(error.message, 'error'); }
         finally { button.disabled = false; }
     });
@@ -505,7 +555,7 @@
             document.getElementById('ai-review-copy').textContent = `${review.description} · ${review.memo || ''} · ${review.direction} · ${review.transactions} examined transactions. ${review.reason}`;
             document.getElementById('ai-review-dialog').showModal();
         } else {
-            document.getElementById('ai-rule-copy').textContent = `${review.tag_name} · ${review.direction}. Edit the proposed phrase if needed, then inspect its matches.`;
+            document.getElementById('ai-rule-copy').textContent = `${review.tag_name} · ${review.direction}. ${[review.description, review.memo].filter(Boolean).join(' · ')}. Edit the proposed phrase and inspect its matches.`;
             document.getElementById('ai-rule-alias').value = review.alias;
             clearRulePreview();
             document.getElementById('ai-rule-dialog').showModal();
@@ -530,7 +580,7 @@
             state.currentReview.previewToken = result.preview_token;
             const host = document.getElementById('ai-rule-evidence'); host.replaceChildren();
             host.append(element('p', '', `${number(result.matching)} ledger matches; ${number(result.untagged)} untagged; ${number(result.apply_now)} to tag now; ${number(result.other_tag_count)} already have a different tag and will stay unchanged.`));
-            result.samples.forEach(sample => host.append(element('p', '', `${sample.date} · ${sample.description} · ${sample.memo || ''} · ${money(sample.amount)}${sample.already_tagged ? ' · already tagged' : ''}`)));
+            result.samples.forEach(sample => host.append(element('p', '', `${sample.date} · ${sample.description} · ${sample.memo || ''} · ${money(sample.amount)}${sample.different_tag ? ' · different tag' : sample.already_tagged ? ' · already tagged' : ''}`)));
             result.overlaps.forEach(overlap => host.append(element('p', '', `Overlapping rule: ${overlap.alias} → ${overlap.tag_name}`)));
             if (result.existing_rule) host.append(element('p', '', 'This phrase already has a rule. Use the Rules editor to review its existing settings.'));
             document.getElementById('ai-rule-overlap-label').hidden = !result.overlaps.length && !result.other_tag_count;
@@ -742,7 +792,9 @@
     async function loadSnapshot(renderAll) {
         state.snapshot = await requestJson('../php_backend/public/tagging_workspace.php?limit=100');
         renderMetrics(state.snapshot.metrics || {});
-        renderInbox(); renderCatalogue(); renderHistory(state.snapshot.rebuild_history);
+        if (inboxSearch.value.trim()) await searchInbox();
+        else renderInbox(state.snapshot.inbox || [], '');
+        renderCatalogue(); renderHistory(state.snapshot.rebuild_history);
         renderFreshStartPreview(state.snapshot.fresh_start || {});
         const configured = state.snapshot.automation && state.snapshot.automation.configured;
         document.getElementById('run-ai-tagging').disabled = !configured || taggingRunActive;

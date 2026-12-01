@@ -174,7 +174,7 @@ class Segment {
      * Populate transaction segment ids based on their categories.
      * Returns the number of transactions updated.
      */
-    public static function applyToTransactions(): int {
+    public static function applyToTransactions(?int $transactionId = null, ?int $tagId = null): int {
         $db = Database::getConnection();
         $ignoreId = Tag::getIgnoreId();
         // Reconcile in both directions: removing a category or its segment must
@@ -184,8 +184,11 @@ class Segment {
              . 'SET segment_id = (SELECT c.segment_id FROM categories c WHERE c.id = t.category_id) '
              . 'WHERE t.transfer_id IS NULL AND (t.tag_id IS NULL OR t.tag_id != :ignore) '
              . 'AND t.segment_id IS DISTINCT FROM (SELECT c.segment_id FROM categories c WHERE c.id = t.category_id)';
+        $params = ['ignore' => $ignoreId];
+        if ($tagId !== null) { $sql .= ' AND t.tag_id = :tag'; $params['tag'] = $tagId; }
+        if ($transactionId !== null) { $sql .= ' AND t.id = :tx'; $params['tx'] = $transactionId; }
         $stmt = $db->prepare($sql);
-        $stmt->execute(['ignore' => $ignoreId]);
+        $stmt->execute($params);
         return $stmt->rowCount();
     }
 

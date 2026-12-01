@@ -8,6 +8,8 @@ require_once __DIR__ . '/../models/CategoryTag.php';
 require_once __DIR__ . '/../models/Segment.php';
 require_once __DIR__ . '/../models/Log.php';
 
+require_once __DIR__ . '/../services/AiTransactionTagger.php';
+
 header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -30,7 +32,9 @@ if (!$transactionId || !$accountId || (!$tagId && !$tagName) || !$description) {
     exit;
 }
 
+$db = Database::getConnection();
 try {
+    $db->beginTransaction();
     $sourceTransaction = Transaction::get((int)$transactionId);
     if (!$sourceTransaction || (int)$sourceTransaction['account_id'] !== (int)$accountId) {
         throw new InvalidArgumentException('Transaction does not belong to the supplied account');
@@ -50,25 +54,22 @@ try {
     }
 
     Transaction::setTag((int)$transactionId, (int)$tagId);
-    if ($sourceTransaction['transfer_id'] === null) {
-        $learnedAlias = Tag::learnTransactionAlias((int)$tagId, (string)$sourceTransaction['description'], $sourceTransaction['memo'], 'manual', (float)$sourceTransaction['amount']);
-        if (in_array($learnedAlias['status'], ['conflict', 'overlap'], true)) {
-            Log::write('Tag alias conflict while updating transaction ' . $transactionId . ': ' . json_encode($learnedAlias), 'WARNING');
-        }
-    }
 
-    $applied = Tag::applyToAllTransactions();
-    $categorised = CategoryTag::applyToAllTransactions();
-    $segmented = Segment::applyToTransactions();
+    $categorised = CategoryTag::applyToAccountTransactions((int)$accountId, (int)$transactionId);
+    $segmented = Segment::applyToTransactions((int)$transactionId);
 
+    $db->commit();
     echo json_encode([
         'status' => 'ok',
         'tag_id' => (int)$tagId,
-        'auto_tagged' => $applied,
+        'rule_suggestion' => $tagId && (int)$sourceTransaction['tag_id'] !== (int)$tagId
+            ? AiTransactionTagger::forSession()->suggestManualRule($sourceTransaction, (int)$tagId) : null,
+        'auto_tagged' => 0,
         'auto_categorised' => $categorised,
         'auto_segmented' => $segmented,
     ]);
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    if ($db->inTransaction()) $db->rollBack();
     http_response_code(500);
     Log::write('Update transaction tag error: ' . $e->getMessage(), 'ERROR');
     echo json_encode(['error' => 'Server error']);

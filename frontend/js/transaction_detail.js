@@ -305,6 +305,12 @@
             }
             const message=unchanged?'Classification saved.':'Previous values saved. Newer edits remain unsaved; save again to continue.';
             setText('transaction-status',message);notify(message,unchanged?'success':'info');
+            if (result.rule_suggestion && unchanged) {
+                const link=document.createElement('a');
+                link.href='tagging.html#automation';
+                link.textContent='Review suggested rule for “'+result.rule_suggestion.alias+'”';
+                byId('transaction-status').append(' ',link);
+            }
             try {transaction=await requestJson('../php_backend/public/transaction.php?id='+encodeURIComponent(transaction.id));renderHero(transaction);renderRecord(transaction);} catch (_) {}
         } catch(error) {
             showError(error.message||'The transaction could not be saved.');

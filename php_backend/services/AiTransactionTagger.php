@@ -19,6 +19,42 @@ class AiTransactionTagger {
         }
     }
 
+    public static function forSession(): self {
+        $owner = (string)($_SESSION['user_id'] ?? 'cli');
+        if (($_SESSION['ai_tagging_owner'] ?? null) !== $owner) {
+            $_SESSION['ai_tagging'] = [];
+            $_SESSION['ai_tagging_owner'] = $owner;
+        }
+        $_SESSION['ai_tagging'] ??= [];
+        return new self($_SESSION['ai_tagging']);
+    }
+
+    public function suggestManualRule(array $row, int $tagId): ?array {
+        if ($row['transfer_id'] !== null || (float)$row['amount'] === 0.0
+            || count($this->store['reviews']) >= 500
+            || array_sum(array_map(fn($r) => count($r['group']['rows']), $this->store['reviews'])) >= 10000) return null;
+        try { $tag = $this->target($tagId); } catch (InvalidArgumentException $e) { return null; }
+        $description = (string)$row['description'];
+        $phrase = TagTaxonomyPattern::reviewPhrase($description, $row['memo']);
+        $direction = self::direction($row['amount']);
+        if ($phrase === 'unclassified transaction') return null;
+        $group = ['id' => (int)$row['id'], 'description' => $description, 'memo' => $row['memo'],
+            'direction' => $direction, 'rows' => [['amount' => $row['amount']]]];
+        // Repeated edits at one merchant need one pending rule preview.
+        foreach ($this->store['reviews'] as $key => $existing) {
+            if (!empty($existing['future_only']) && $existing['alias'] === $phrase
+                && $existing['tag_id'] === $tagId && $existing['group']['direction'] === $direction) {
+                unset($this->store['reviews'][$key]);
+                break;
+            }
+        }
+        $token = $this->remember(['kind' => 'rule', 'group' => $group, 'tag_id' => $tagId,
+            'tag_name' => $tag['name'], 'alias' => $phrase, 'future_only' => true,
+            'reason' => 'Suggested from a manual classification.']);
+        return ['token' => $token, 'kind' => 'rule', 'alias' => $this->store['reviews'][$token]['alias'],
+            'tag_name' => $tag['name'], 'direction' => $group['direction'], 'description' => $row['description'], 'memo' => $row['memo']];
+    }
+
     /** Legacy/system tags remain historical data, never AI destinations. */
     public function catalogue(): array {
         $tags = $this->db->query("SELECT t.id, t.name, t.description, t.origin, c.id AS category_id, c.name AS category_name, c.segment_id FROM tags t LEFT JOIN category_tags ct ON ct.tag_id = t.id LEFT JOIN categories c ON c.id = ct.category_id WHERE t.status = 'active' AND t.origin IN ('manual', 'ai') AND LOWER(TRIM(t.name)) <> 'ignore' ORDER BY t.name, t.id")->fetchAll(PDO::FETCH_ASSOC);
@@ -80,6 +116,11 @@ class AiTransactionTagger {
                     if (!$this->unchanged([$row])) continue;
                     $match = null;
                     $id = Tag::findMatch(Tag::buildMatchText($row['description'], $row['memo']), (float)$row['amount'], $match);
+                    if (($match['source'] ?? '') === 'ambiguous_keyword') {
+                        $group['keyword_conflict'] = true;
+                        $remaining[] = $row;
+                        continue;
+                    }
                     if ($id === null && ($row['ofx_type'] ?? '') === 'INT') $id = Tag::getInterestChargeId();
                     if ($id === null) { $remaining[] = $row; continue; }
                     $target = $this->db->prepare("SELECT t.id, c.id AS category_id, c.segment_id FROM tags t LEFT JOIN category_tags ct ON ct.tag_id = t.id LEFT JOIN categories c ON c.id = ct.category_id WHERE t.id = ? AND t.status = 'active'");
@@ -145,9 +186,10 @@ class AiTransactionTagger {
                 $tag = is_int($item['tag_id'] ?? null) ? ($byId[$item['tag_id']] ?? null) : null;
                 $confidence = $item['confidence'] ?? null;
                 $reason = is_string($item['reason'] ?? null) ? mb_substr(trim($item['reason']), 0, 500) : '';
-                $clear = $tag && ($item['decision'] ?? '') === 'match' && ($item['ambiguous'] ?? null) === false
+                $clear = empty($group['keyword_conflict']) && $tag && ($item['decision'] ?? '') === 'match' && ($item['ambiguous'] ?? null) === false
                     && (is_int($confidence) || is_float($confidence)) && is_finite((float)$confidence)
                     && $confidence >= self::CONFIDENCE && $confidence <= 1 && $reason !== '';
+                if (!empty($group['keyword_conflict'])) $reason = 'Multiple legacy keywords match. Choose the reporting tag explicitly.';
                 $reviewed += count($group['rows']);
                 $review = ['kind' => 'classification', 'group' => $group, 'tag_id' => $tag ? (int)$tag['id'] : null,
                     'tag_name' => $tag['name'] ?? null, 'reason' => $reason ?: 'Missing, duplicate or uncertain AI decision.',
@@ -211,8 +253,15 @@ class AiTransactionTagger {
         $review = $this->review($token, 'rule');
         $alias = TagTaxonomyPattern::normalize($alias);
         if (mb_strlen($alias) < 3 || mb_strlen($alias) > 150 || !preg_match('/\p{L}/u', $alias)) throw new InvalidArgumentException('Enter a meaningful merchant phrase of 3–150 characters.');
+        if (!empty($review['future_only'])) {
+            $source = TagTaxonomyPattern::normalize(Tag::buildMatchText((string)$review['group']['description'], $review['group']['memo']));
+            if (!str_contains(' ' . $source . ' ', ' ' . $alias . ' ')) {
+                throw new InvalidArgumentException('Choose a continuous merchant phrase from the reviewed description or memo.');
+            }
+        }
         $tag = $this->target($review['tag_id']);
         $scope = $this->ruleScope($alias, $review['group']['direction'], $tag);
+        if (!empty($review['future_only'])) $scope['apply_now'] = 0;
         $previewToken = bin2hex(random_bytes(24));
         $this->store['reviews'][$token]['preview'] = ['token' => $previewToken, 'alias' => $alias, 'hash' => $scope['hash'], 'tag' => $tag];
         unset($scope['hash'], $scope['rows']);
@@ -233,7 +282,7 @@ class AiTransactionTagger {
             if ($scope['existing_rule']) throw new InvalidArgumentException('This wording already has a rule. Review it in Rules; existing settings are preserved.');
             if (($scope['overlaps'] || $scope['other_tag_count']) && !$confirmOverlap) throw new InvalidArgumentException('Confirm the overlapping scope before activating this rule.');
             $aliasId = TagAlias::create((int)$tag['id'], $preview['alias'], 'contains', true, 'manual', null, 0, $review['group']['direction']);
-            $count = $this->writeRows($scope['rows'], $tag);
+            $count = empty($review['future_only']) ? $this->writeRows($scope['rows'], $tag) : 0;
             TagAlias::recordMatches([$aliasId => $count]);
             $this->db->commit();
         } catch (Throwable $e) {
@@ -252,7 +301,7 @@ class AiTransactionTagger {
         $overlaps = TagAlias::overlapWarnings($alias, (int)$tag['id'], $direction);
         $stmt = $this->db->prepare('SELECT * FROM transactions WHERE transfer_id IS NULL AND ' . ($direction === 'outgoing' ? 'amount < 0' : ($direction === 'incoming' ? 'amount > 0' : 'amount = 0')) . ' ORDER BY id');
         $stmt->execute();
-        $rows = []; $samples = []; $other = 0; $matching = 0; $untagged = 0;
+        $rows = []; $samples = []; $contrasting = []; $other = 0; $matching = 0; $untagged = 0;
         $hash = hash_init('sha256');
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $text = TagTaxonomyPattern::normalize(Tag::buildMatchText($row['description'], $row['memo']));
@@ -261,28 +310,34 @@ class AiTransactionTagger {
             hash_update($hash, self::fingerprint($row));
             if ($row['tag_id'] === null) { $untagged++; if (count($rows) < 250) $rows[] = $row; }
             elseif ((int)$row['tag_id'] !== (int)$tag['id']) $other++;
-            if (count($samples) < 10) $samples[] = ['description' => $row['description'], 'memo' => $row['memo'], 'amount' => $row['amount'], 'date' => $row['date'], 'already_tagged' => $row['tag_id'] !== null];
+            $differentTag = $row['tag_id'] !== null && (int)$row['tag_id'] !== (int)$tag['id'];
+            $sample = ['description' => $row['description'], 'memo' => $row['memo'], 'amount' => $row['amount'], 'date' => $row['date'], 'already_tagged' => $row['tag_id'] !== null, 'different_tag' => $differentTag];
+            if ($differentTag && count($contrasting) < 5) $contrasting[] = $sample;
+            elseif (count($samples) < 10) $samples[] = $sample;
         }
+        $samples = array_slice(array_merge($contrasting, $samples), 0, 10);
         // Include disabled and competing rules; changes invalidate the approval.
         hash_update($hash, $this->rulesHash());
         return ['hash' => hash_final($hash), 'rows' => $rows, 'matching' => $matching, 'untagged' => $untagged, 'apply_now' => count($rows), 'other_tag_count' => $other, 'samples' => $samples, 'overlaps' => $overlaps, 'existing_rule' => $rule];
     }
 
-    private function proposeRule(array $group, array $tag, string $reason): void {
+    private function proposeRule(array $group, array $tag, string $reason): ?string {
         // A zero-value pattern must never become an either-direction rule.
-        if ($group['direction'] === 'any') return;
+        if ($group['direction'] === 'any') return null;
         $phrase = TagTaxonomyPattern::fromTransaction($group['description'], $group['memo'], $group['rows'][0]['amount'])['alias'];
-        if ($phrase === 'unclassified transaction') return;
-        $this->remember(['kind' => 'rule', 'group' => $group, 'tag_id' => (int)$tag['id'], 'tag_name' => $tag['name'], 'reason' => $reason, 'alias' => $phrase]);
+        if ($phrase === 'unclassified transaction') return null;
+        return $this->remember(['kind' => 'rule', 'group' => $group, 'tag_id' => (int)$tag['id'], 'tag_name' => $tag['name'], 'reason' => $reason, 'alias' => $phrase]);
     }
 
-    private function remember(array $review): void {
+    private function remember(array $review): string {
         // Replace a repeat suggestion instead of growing the queue on repeated runs.
         foreach ($this->store['reviews'] as $key => $old) {
             if ($old['kind'] === $review['kind'] && $old['group']['id'] === $review['group']['id']) unset($this->store['reviews'][$key]);
         }
         $review['expires'] = time() + self::TTL;
-        $this->store['reviews'][bin2hex(random_bytes(24))] = $review;
+        $token = bin2hex(random_bytes(24));
+        $this->store['reviews'][$token] = $review;
+        return $token;
     }
 
     private function review(string $token, ?string $kind = null): array {

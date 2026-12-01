@@ -55,9 +55,11 @@
 
         <section class="tagging-panel" data-tagging-panel="inbox" aria-labelledby="inbox-title" data-no-card="true">
             <header class="tagging-section-heading">
-                <div><span class="tagging-eyebrow">Daily work</span><h2 id="inbox-title">Tagging inbox</h2><p>Resolve repeated wording to an existing canonical tag. Creating another tag is deliberately a separate decision.</p></div>
-                <label class="tagging-search"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Search tagging inbox</span><input id="inbox-search" type="search" placeholder="Search unmatched wording…"></label>
+                <div><span class="tagging-eyebrow">Daily work</span><h2 id="inbox-title">Tagging inbox</h2><p>Review unmatched entries grouped by likely merchant and direction. Search all unmatched descriptions and memos. The 100 most frequent matching groups appear first.</p></div>
+                <label class="tagging-search"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Search tagging inbox</span><input id="inbox-search" type="search" maxlength="150" placeholder="Search unmatched wording…"></label>
             </header>
+            <button type="button" id="tagging-audit" class="tagging-secondary" aria-label="Run a read-only 90-day tagging audit">Review last 90 days</button>
+            <section id="audit-results" aria-live="polite" hidden></section>
             <div id="tagging-inbox" class="tagging-inbox" aria-live="polite"></div>
         </section>
 
@@ -113,9 +115,11 @@
 
 <dialog id="inbox-dialog" class="tagging-dialog">
     <form method="dialog" id="inbox-form">
-        <span class="tagging-eyebrow">Resolve pattern</span><h2>Choose the reusable tag</h2><p id="inbox-dialog-copy"></p>
+        <span class="tagging-eyebrow">Resolve pattern</span><h2>Review transactions</h2><p id="inbox-dialog-copy"></p>
+        <div id="inbox-entries" class="inbox-entries"></div>
         <div id="inbox-tag-picker" class="tagging-picker"><label for="inbox-tag-search">Canonical tag</label><input id="inbox-tag-search" type="search" autocomplete="off" role="combobox" aria-controls="inbox-tag-results"><input id="inbox-tag-id" type="hidden"><div id="inbox-tag-status" class="tagging-picker-status" role="status"></div><div id="inbox-tag-results" class="tagging-picker-results" role="listbox" hidden></div></div>
-        <div class="tagging-dialog-actions"><button value="cancel" class="tagging-secondary" formnovalidate aria-label="Cancel without saving">Cancel</button><button id="inbox-submit" value="default" class="tagging-primary">Save rule &amp; apply</button></div>
+        <label><input type="checkbox" id="inbox-suggest-rule"> Preview a reusable merchant rule after saving</label>
+        <div class="tagging-dialog-actions"><button value="cancel" class="tagging-secondary" formnovalidate aria-label="Cancel without saving">Cancel</button><button id="inbox-submit" value="default" class="tagging-primary" aria-label="Tag the selected transactions">Tag selected transactions</button></div>
     </form>
 </dialog>
 

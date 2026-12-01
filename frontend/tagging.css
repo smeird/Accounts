@@ -120,3 +120,8 @@
     .tagging-dialog input:not([type="checkbox"]),.tagging-dialog textarea,.tagging-dialog select { font-size:16px; }
 }
 :is(#ai-rule-form,#ai-review-form) :is(p,label,button) { font-size:14px; }
+
+.inbox-entries { max-height:35dvh; overflow:auto; }
+.inbox-entries label, #audit-results label { display:flex; gap:.6rem; align-items:center; padding:.45rem 0; }
+#audit-results { padding:1rem 0; }
+#audit-results details { padding:.5rem 0; }

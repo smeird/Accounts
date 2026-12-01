@@ -10,13 +10,7 @@ header('Content-Type: application/json');
 header('Cache-Control: no-store');
 
 try {
-    $owner = (string)($_SESSION['user_id'] ?? 'cli');
-    if (($_SESSION['ai_tagging_owner'] ?? null) !== $owner) {
-        $_SESSION['ai_tagging'] = [];
-        $_SESSION['ai_tagging_owner'] = $owner;
-    }
-    $_SESSION['ai_tagging'] ??= [];
-    $service = new AiTransactionTagger($_SESSION['ai_tagging']);
+    $service = AiTransactionTagger::forSession();
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         echo json_encode(['reviews' => $service->reviews()]);
         exit;

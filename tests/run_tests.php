@@ -32,6 +32,7 @@ require_once __DIR__ . '/../php_backend/TagTaxonomyDiscoveryAi.php';
 require_once __DIR__ . '/../php_backend/services/TagTaxonomyDiscoveryService.php';
 require_once __DIR__ . '/../php_backend/services/TagTaxonomyCutoverService.php';
 require_once __DIR__ . '/../php_backend/services/TaggingWorkspaceService.php';
+require_once __DIR__ . '/../php_backend/services/AiTransactionTagger.php';
 require_once __DIR__ . '/../php_backend/services/TaggingFreshStartService.php';
 require_once __DIR__ . '/../php_backend/services/FinancialWorkbookExportService.php';
 require_once __DIR__ . '/../php_backend/services/RecurringPatternDetector.php';
@@ -529,17 +530,15 @@ Tag::setKeywordIfMissing($tagId, 'grocery');
 $kw1 = $db->query('SELECT keyword FROM tags WHERE id = '.$tagId)->fetchColumn();
 assertEqual('supermarket', $kw1, 'Existing keyword not overwritten');
 
-$learnedFuelAlias = Tag::learnTransactionAlias($tag2, 'CARD PAYMENT SHELL SERVICE STATION 4837');
-assertEqual('created', $learnedFuelAlias['status'] ?? null, 'A tagged transaction learns a reusable merchant alias');
-$learnedFuelMatch = Tag::findMatch('CARD PAYMENT SHELL EXPRESS 9921');
-assertEqual($tag2, $learnedFuelMatch, 'Learned merchant alias tags a similar transaction with a different reference');
+$manualStore = [];
+$manualRules = new AiTransactionTagger($manualStore, $db);
+$manualRow = ['id'=>900, 'description'=>'CARD PAYMENT SHELL SERVICE STATION 4837', 'memo'=>null, 'amount'=>-10, 'transfer_id'=>null];
+$proposal = $manualRules->suggestManualRule($manualRow, $tag2);
+assertEqual('shell service station', $proposal['alias'], 'Manual tag suggests a multiword phrase');
+assertEqual(null, Tag::findMatch('SHELL SERVICE STATION 9921'), 'A manual tag does not activate a merchant rule');
 $streamingTagId = Tag::create('Entertainment');
-$memoAlias = Tag::learnTransactionAlias($streamingTagId, 'CARD PAYMENT', 'PAYPAL NETFLIX 883920');
-assertEqual('netflix', $memoAlias['alias'] ?? null, 'Alias learning skips bank and payment-processor boilerplate and uses the memo merchant');
-assertEqual($streamingTagId, Tag::findMatch('NETFLIX.COM 129334'), 'Memo-derived merchant alias is reusable');
-$conflictingAlias = Tag::learnTransactionAlias($tagId, 'SHELL GARAGE 7711');
-assertEqual('conflict', $conflictingAlias['status'] ?? null, 'Learned aliases are not silently reassigned to another tag');
-assertEqual($tag2, Tag::findMatch('SHELL GARAGE 7711'), 'Existing canonical alias wins after a conflicting suggestion');
+assertEqual(null, Tag::findMatch('petroleum'), 'Legacy keyword does not match a partial word');
+assertEqual(null, Tag::findMatch('petrol supermarket'), 'Competing legacy keywords leave the transaction untagged');
 $tagCountBeforeCanonicalReuse = (int)$db->query('SELECT COUNT(*) FROM tags')->fetchColumn();
 $reusedFuelTagId = Tag::create('  fuel  ');
 assertEqual($tag2, $reusedFuelTagId, 'Normalized canonical names reuse an existing tag');
@@ -2047,7 +2046,7 @@ assertEqual(null, $db->query("SELECT category_id FROM transactions WHERE id=$fre
 // Tagging safeguards: automatic learning must preserve reviewed rule settings.
 $safeguardTag = Tag::create('Safeguard tag');
 TagAlias::create($safeguardTag, 'safeguard merchant', 'exact', false, 'manual', null, 0, 'outgoing');
-Tag::learnTransactionAlias($safeguardTag, 'SAFEGUARD MERCHANT', null, 'manual', -10.0);
+$manualRules->suggestManualRule(array_merge($manualRow, ['description'=>'SAFEGUARD MERCHANT']), $safeguardTag);
 $safeguardRule = $db->query("SELECT active, match_type FROM tag_aliases WHERE alias_normalized='safeguard merchant' AND tag_id=$safeguardTag")->fetch(PDO::FETCH_ASSOC);
 assertEqual(['active' => 0, 'match_type' => 'exact'], ['active' => (int)$safeguardRule['active'], 'match_type' => $safeguardRule['match_type']], 'Alias learning preserves disabled exact rule settings');
 
@@ -2115,6 +2114,7 @@ require __DIR__ . '/PensionPlannerTest.php';
 require __DIR__ . '/MortgagePlannerTest.php';
 require __DIR__ . '/MortgageRenewalTest.php';
 require __DIR__ . '/AiTransactionTaggerTest.php';
+require __DIR__ . '/TaggingInboxTest.php';
 
 // Output results and set exit code
 $failed = false;
