@@ -54,6 +54,7 @@
 
 ## Testing
 - Run `php tests/run_tests.php` to execute the test suite.
+- Run `php tests/cli_only_scripts_test.php` to confirm command-line scripts refuse web requests.
 - Manually verify functionality as needed.
 
 ## Commit Guidelines
@@ -64,6 +65,7 @@
 - Project wiki pages are stored in the `wiki/` directory and mirror the GitHub wiki.
 
 ## Decisions
+- PHP files outside the served entry points (`index`, `logout`, `settings`, `users`, `frontend/menu` and `php_backend/public/`) must not do anything when requested over the web. Scripts that run code directly, especially destructive ones such as `php_backend/create_tables.php`, start with `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }` and are listed in `tests/cli_only_scripts_test.php`. This backs up the Nginx allowlist and does not replace it.
 - Surface system standardised to `cards` (default glass) and `cards cards-solid` (solid) variants. Use `cards cards-tight` for comparable forms/tables/charts and reserve `cards cards-solid` for dense filter/control areas that need stronger contrast.
 - Sections use scroll-based fade-in; apply `opacity-0` initially and `frontend/js/scroll_animations.js` adds a `fade-in` class when in view.
 - Settings include an accent font weight option offering thin (100), light (300), and bold (700) styles.

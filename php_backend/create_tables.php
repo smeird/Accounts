@@ -1,5 +1,7 @@
 <?php
 // Resets and creates all database tables used by the application.
+// Destructive: command line only, so a web request can never reach the DROP statements.
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once __DIR__ . '/Database.php';
 require_once __DIR__ . '/SchemaCatalog.php';
 require_once __DIR__ . '/models/Transaction.php';
