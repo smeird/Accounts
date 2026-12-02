@@ -1137,3 +1137,13 @@ body.theme-professional .site-menu-user #user-icon { border-radius:0!important; 
 }
 /* Status words read as coloured text rather than filled pills. */
 body.theme-professional .ops-main .budget-status { padding:0!important; border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important; }
+/* Icon tiles become plain muted icons; semantic direction arrows keep their ink. */
+body.theme-professional .ops-main span:is([class*="__icon"],[class*="-icon"],.process-hero__core,.process-node):not(.statement-transaction-icon) {
+  border:0!important;
+  color:var(--paper-muted)!important;
+  background:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+}
+body.theme-professional .ops-main span:is([class*="__icon"],[class*="-icon"],.process-hero__core,.process-node):not(.statement-transaction-icon) > :is(i,svg) { color:inherit!important; }
+body.theme-professional .ops-main .statement-transaction-icon { background:transparent!important; box-shadow:none!important; }

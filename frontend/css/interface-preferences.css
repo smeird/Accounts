@@ -150,7 +150,7 @@ body:not(.theme-professional) main :is(
   .cards, .site-card, .page-header, .instant-card, .account-ledger, .account-chart-panel,
   .transaction-card, .budget-card, .burn-card, .burn-controls, .trends-card, .trends-controls,
   .trends-coverage, .trends-metric-card, .tagging-panel, .tagging-metrics > article
-):not(.page-primary-accent):not([class*="-hero"]):not(a):not(button) {
+):not(.page-primary-accent):not([class*="-hero"]):not([data-header-controls]):not(a):not(button) {
   box-shadow:0 0 0 1px rgba(148,163,184,.22), 0 1px 2px rgba(15,23,42,.05)!important;
 }
 body:not(.theme-professional) main .cards .transaction-table { box-shadow:none!important; }
@@ -168,3 +168,27 @@ body:not(.theme-professional) main .cards .transaction-table { box-shadow:none!i
    pages that use the base column-layout header. */
 main > header.page-header:has(> .page-header-actions) { flex-direction:row; align-items:flex-start; justify-content:space-between; gap:1rem; }
 main > header.page-header:has(> .page-header-actions) > :first-child { flex:1 1 auto; min-width:0; }
+
+/* Page-wide controls (period, filters) sit in a ruled row inside the header,
+   so the first screen reaches content sooner. They drop their own card. */
+main > header.page-header.page-header--with-controls { flex-wrap:wrap; }
+.page-header-controls {
+  flex:1 0 100%;
+  order:10;
+  grid-column:1 / -1;
+  min-width:0;
+  margin-top:.65rem;
+  padding-top:.75rem;
+  border-top:1px solid rgba(148,163,184,.22);
+}
+.page-header-controls > [data-header-controls] {
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+body.theme-professional .page-header-controls { border-top-color:var(--paper-rule,#deded4); }

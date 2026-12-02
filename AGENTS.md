@@ -79,6 +79,7 @@
 
 - Page headings use a shared pattern: `<header class="page-header">` with an `h1.page-title` and optional `.page-subtitle` / `.page-header-actions`; keep this header directly on the page canvas above the first content card.
 - Page headers place the breadcrumb above the title, and titles use the main ink (`--page-title-color`) rather than the palette, which stays on accents and actions. Headers with actions keep them on the right.
+- Page-wide controls (period and filter pickers) belong in the page header: mark the controls section with `data-header-controls` and `renderPageHeader` moves it into a ruled `.page-header-controls` row, carrying the same node across header re-renders so IDs and listeners survive. Used by Monthly Activity, Daily Burn and Trends; pages whose controls carry their own heading (Analysis Matrix) or are the primary task (Find Transactions) keep them in the body.
 - Page headers should be rendered via `frontend/js/page_header.js` using `renderPageHeader(main, { title, breadcrumb, subtitle, actions })`; `title` is required, other fields are optional, and output must keep `page-header`, `page-title`, `page-breadcrumb`, and `page-subtitle` classes.
 - Project `spent` totals count outgoing transactions as positive expenses and exclude incoming transactions.
 - The marketing-style Home page was retired: sign-in and the passkey fallback land on Financial Overview (`instant.html`), the menu has no Home entry, and `frontend/index.html` only redirects there so old bookmarks keep working.
@@ -231,3 +232,4 @@
 - Paper has its own vocabulary at the end of `frontend/css/theme-professional.css`: counts are quiet text, chips/soft actions/filters are outlined with the Paper control radius (active filters use an ink border and weight), status words are coloured text, the sidebar has plain icons with a left-rule active state, and top-level workspace sections are separated by a firm rule.
 - Financial Overview shows no spending-pace projection (or projection-based attention item) before day 7 of the current month (`InstantDashboard::MIN_PROJECTION_DAY`).
 - Monthly Statement hides metric cards with nothing to report (no largest category, no negative-balance runway) instead of showing N/A.
+- In Paper, decorative icon tiles (`*__icon`, `*-icon` spans) are plain muted icons without fills; Monthly Statement direction arrows keep their semantic colour.

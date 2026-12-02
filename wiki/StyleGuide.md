@@ -28,7 +28,7 @@ window.renderPageHeader(document.querySelector('main.ops-main'), {
 });
 ```
 
-The header shows the breadcrumb as a quiet line above the title. Titles use the main ink rather than the palette colour; actions sit on the right, and the page-help button joins them automatically.
+The header shows the breadcrumb as a quiet line above the title. Period and filter pickers that scope the whole page go in the header too: add `data-header-controls` to their section and the header renders them in a ruled row beneath the subtitle. Titles use the main ink rather than the palette colour; actions sit on the right, and the page-help button joins them automatically.
 
 Authenticated workspaces fill the main-panel width beside the sidebar. `frontend/sidebar.css` owns this through `.app-shell-main`; keep page mains, headers and outer content wrappers uncapped, with the existing responsive padding. Maximum widths remain appropriate for readable text, controls, tooltips and dialogs.
 

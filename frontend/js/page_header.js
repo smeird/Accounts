@@ -85,6 +85,19 @@
     }
 
     const existingHeader = main.querySelector(':scope > ' + HEADER_SELECTOR);
+
+    // Page-wide controls (period, filters) live inside the header so content
+    // starts sooner. A page marks its controls section with
+    // data-header-controls; on re-render the same node moves to the new header.
+    const controls = (existingHeader && existingHeader.querySelector(':scope > .page-header-controls > [data-header-controls]'))
+      || main.querySelector('[data-header-controls]');
+    if (controls) {
+      const controlsWrap = document.createElement('div');
+      controlsWrap.className = 'page-header-controls';
+      controlsWrap.appendChild(controls);
+      header.appendChild(controlsWrap);
+      header.classList.add('page-header--with-controls');
+    }
     if (existingHeader) {
       // The menu refreshes breadcrumbs after choosing the page's accent surface.
       header.classList.toggle('page-primary-accent', existingHeader.classList.contains('page-primary-accent'));
