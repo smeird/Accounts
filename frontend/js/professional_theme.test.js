@@ -9,7 +9,7 @@ const menu = fs.readFileSync(path.join(__dirname, 'menu.js'), 'utf8');
 assert.match(professionalTheme, /\.theme-professional :is\([\s\S]*\.cards,[\s\S]*\[class\$="-card"\][\s\S]*border:\s*0 !important/, 'Professional cards should use borderless paper surfaces');
 assert.match(professionalTheme, /box-shadow:\s*none !important/, 'Professional cards should not retain elevation');
 assert.match(professionalTheme, /@media \(min-width: 768px\)[\s\S]*\.theme-professional \.tabulator \.tabulator-row,[\s\S]*min-height:\s*2\.35rem !important/, 'desktop Professional tables should use compact rows');
-assert.match(professionalTheme, /\.theme-professional table td[\s\S]*padding-top:\s*\.4rem !important/, 'native table cells should use compact vertical padding');
+assert.match(professionalTheme, /\.theme-professional table td[\s\S]*padding-top:\s*\.4rem(?: !important)?/, 'native table cells should use compact vertical padding');
 assert.doesNotMatch(professionalTheme, /@media \(max-width:[^)]+\)[\s\S]*min-height:\s*2\.35rem/, 'compact rows must not replace mobile touch spacing');
 assert.match(menu, /theme-professional\.css(?:\?[^'"\s]+)?['"]/, 'the Professional stylesheet should be loaded');
 

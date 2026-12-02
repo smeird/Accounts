@@ -15,6 +15,10 @@ Keep the six sidebar groups stable:
 
 Navigation labels describe the user’s goal, not the implementation. Keep existing URLs stable when renaming or consolidating pages.
 
+### Design tokens
+
+Theme differences are expressed as values in `frontend/css/tokens.css`: Glass on `:root`, Paper on `body.theme-professional` (for example `--ui-radius-pill`, `--ui-pill-shadow`, `--ui-shadow-card`, `--ui-ink`, `--ui-muted`, `--ui-rule`). Components read these with a Glass fallback, and the sidebar uses its own `--menu-*` tokens. When a component needs a different look in Paper, add or reuse a token instead of writing a higher-specificity override, and avoid `!important` unless a rule genuinely has to beat Tailwind, inline styles or another important rule.
+
 ## 2. Page anatomy
 
 Every active destination starts with the shared header rendered by `frontend/js/page_header.js`:

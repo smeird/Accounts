@@ -74,7 +74,7 @@ body.theme-professional .ops-main .page-header::before {
 
 body.ui-page-header-small .page-header { padding-block:.62rem!important; }
 body.ui-page-header-small .page-header .page-title { font-size:clamp(1.15rem,1.7vw,1.35rem)!important; }
-body.ui-page-header-medium .page-header { padding-block:.82rem!important; }
+body.ui-page-header-medium .page-header { padding-block:.82rem; }
 body.ui-page-header-medium .page-header .page-title { font-size:clamp(1.35rem,2.2vw,1.75rem)!important; }
 body.ui-page-header-large .page-header { padding-block:1.15rem!important; }
 body.ui-page-header-large .page-header .page-title { font-size:clamp(1.65rem,2.8vw,2.2rem)!important; }
@@ -123,16 +123,15 @@ body.ui-motion-reduced.theme-professional .ops-main .page-header::before {
   align-items:center;
   justify-content:center;
   border:1px solid rgba(var(--brand-color-rgb,79,70,229),.28);
-  border-radius:999px;
+  border-radius:var(--ui-radius-pill,999px);
   color:var(--brand-color-700,#4338ca);
-  background:rgba(255,255,255,.78);
+  background:var(--ui-help-bg,rgba(255,255,255,.78));
   font-size:.8rem;
   cursor:pointer;
   transition:background-color 150ms ease,border-color 150ms ease;
 }
 .page-help-button--header:hover { border-color:rgba(var(--brand-color-rgb,79,70,229),.55); background:#fff; }
 .page-help-button--header:focus-visible { outline:3px solid rgba(var(--brand-color-rgb,79,70,229),.3); outline-offset:2px; }
-body.theme-professional .page-help-button--header { border-radius:2px; background:transparent; }
 /* When help is the only action, align it with the title like other header actions. */
 .page-header-actions:has(> .page-help-button--header:only-child) { align-self:flex-start; }
 @media (max-width:767px) {
@@ -151,7 +150,7 @@ body:not(.theme-professional) main :is(
   .transaction-card, .budget-card, .burn-card, .burn-controls, .trends-card, .trends-controls,
   .trends-coverage, .trends-metric-card, .tagging-panel, .tagging-metrics > article
 ):not(.page-primary-accent):not([class*="-hero"]):not([data-header-controls]):not(a):not(button) {
-  box-shadow:0 0 0 1px rgba(148,163,184,.22), 0 1px 2px rgba(15,23,42,.05)!important;
+  box-shadow:var(--ui-shadow-card,0 0 0 1px rgba(148,163,184,.22), 0 1px 2px rgba(15,23,42,.05)) !important;
 }
 body:not(.theme-professional) main .cards .transaction-table { box-shadow:none!important; }
 
@@ -182,7 +181,7 @@ main > header.page-header.page-header--with-controls { flex-wrap:wrap; }
   border-top:1px solid rgba(148,163,184,.22);
 }
 .page-header-controls > [data-header-controls] {
-  margin:0!important;
+  margin:0;
   padding:0!important;
   border:0!important;
   border-radius:0!important;

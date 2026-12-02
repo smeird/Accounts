@@ -33,9 +33,9 @@
 .account-search { display:flex; min-width:14rem; min-height:2.55rem; align-items:center; gap:.52rem; padding:0 .72rem; border:1px solid #dbe3ef; border-radius:.72rem; color:#94a3b8; background:#fff; transition:border-color 150ms ease,box-shadow 150ms ease; }
 .account-search:focus-within { border-color:rgba(79,70,229,.5); box-shadow:0 0 0 3px rgba(79,70,229,.09); }
 .account-search i { font-size:.67rem; }
-.site-system-page.account-dashboard-page #account-search { flex:1; min-width:0; width:100%; min-height:0!important; padding:0!important; border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important; font-size:.68rem; }
+.site-system-page.account-dashboard-page #account-search { flex:1; min-width:0; width:100%; min-height:0; padding:0!important; border:0!important; border-radius:0!important; background:transparent !important; box-shadow:none !important; font-size:.68rem; }
 .account-sort { display:flex; flex-direction:column; gap:.22rem; color:var(--account-muted); font-size:.52rem; font-weight:850; letter-spacing:.06em; text-transform:uppercase; }
-.account-dashboard-page .account-sort select { min-height:2.55rem!important; width:auto; padding:.55rem 2rem .55rem .65rem!important; border:1px solid #dbe3ef!important; border-radius:.72rem!important; background-color:#fff; font-size:.65rem; text-transform:none; letter-spacing:0; }
+.account-dashboard-page .account-sort select { min-height:2.55rem!important; width:auto; padding:.55rem 2rem .55rem .65rem; border:1px solid #dbe3ef; border-radius:.72rem; background-color:#fff; font-size:.65rem; text-transform:none; letter-spacing:0; }
 
 .account-filter-row { display:flex; gap:.4rem; padding:0 1.15rem .9rem; border-bottom:1px solid rgba(226,232,240,.82); }
 .account-filter { min-height:1.95rem; padding:.38rem .65rem; border:1px solid transparent; border-radius:999px; color:#64748b; background:transparent; font-size:.58rem; font-weight:800; transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease; }
@@ -87,7 +87,7 @@
 .account-activity-state--fresh::before { background:#10b981; box-shadow:0 0 0 3px rgba(16,185,129,.1); }
 .account-activity-state--steady::before { background:#06b6d4; }
 .account-activity-state--stale::before { background:#fb7185; }
-.account-transactions { color:#334155!important; font-size:.7rem!important; font-weight:850; text-align:right; }
+.account-transactions { color:#334155; font-size:.7rem; font-weight:850; text-align:right; }
 .account-balance { text-align:right; }
 .account-balance-value { display:block; color:#047857; font-size:.76rem; font-weight:880; letter-spacing:-.02em; }
 .account-balance.is-negative .account-balance-value { color:#be123c; }

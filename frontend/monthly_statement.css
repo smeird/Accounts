@@ -11,13 +11,13 @@
     --statement-rose:#be123c;
 }
 
-.statement-controls { padding:1rem!important; }
+.statement-controls { padding:1rem; }
 .statement-controls-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.8rem; }
 .statement-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.75rem; margin-top:1rem; }
 .statement-summary .site-metric-card { min-height:6.7rem; }
 .statement-summary .site-metric-card p:last-child { overflow-wrap:anywhere; }
-.monthly-statement-page .statement-summary .cards > p:first-child { font-size:.75rem!important; line-height:1.35; }
-.monthly-statement-page .statement-summary .cards > p:last-child { font-size:clamp(1.25rem,2.3vw,1.8125rem)!important; line-height:1.1!important; letter-spacing:-.03em; }
+.monthly-statement-page .statement-summary .cards > p:first-child { font-size:.75rem; line-height:1.35; }
+.monthly-statement-page .statement-summary .cards > p:last-child { font-size:clamp(1.25rem,2.3vw,1.8125rem); line-height:1.1; letter-spacing:-.03em; }
 .monthly-statement-page .statement-summary :is(#recurring-ratio,#avg-transaction) { font-size:.875rem!important; line-height:1.45!important; letter-spacing:-.01em; }
 
 .monthly-statement,.statement-chart-panel { overflow:hidden; border:1px solid var(--statement-line); border-radius:1.25rem; background:rgba(255,255,255,.84); box-shadow:0 24px 48px -40px rgba(15,23,42,.75); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
@@ -31,9 +31,9 @@
 .statement-search { display:flex; min-width:14rem; min-height:2.55rem; align-items:center; gap:.52rem; padding:0 .72rem; border:1px solid #dbe3ef; border-radius:.72rem; color:#94a3b8; background:#fff; transition:border-color 150ms ease,box-shadow 150ms ease; }
 .statement-search:focus-within { border-color:rgba(79,70,229,.5); box-shadow:0 0 0 3px rgba(79,70,229,.09); }
 .statement-search i { font-size:.67rem; }
-.site-system-page.monthly-statement-page #statement-search { flex:1; min-width:0; width:100%; min-height:0!important; padding:0!important; border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important; font-size:.68rem; }
+.site-system-page.monthly-statement-page #statement-search { flex:1; min-width:0; width:100%; min-height:0; padding:0!important; border:0!important; border-radius:0!important; background:transparent !important; box-shadow:none !important; font-size:.68rem; }
 .statement-sort { display:flex; flex-direction:column; gap:.22rem; color:var(--statement-muted); font-size:.52rem; font-weight:850; letter-spacing:.06em; text-transform:uppercase; }
-.site-system-page.monthly-statement-page #statement-sort { min-height:2.55rem!important; width:auto; padding:.55rem 2rem .55rem .65rem!important; border:1px solid #dbe3ef!important; border-radius:.72rem!important; background-color:#fff; font-size:.65rem; text-transform:none; letter-spacing:0; }
+.site-system-page.monthly-statement-page #statement-sort { min-height:2.55rem; width:auto; padding:.55rem 2rem .55rem .65rem!important; border:1px solid #dbe3ef; border-radius:.72rem!important; background-color:#fff; font-size:.65rem; text-transform:none; letter-spacing:0; }
 
 .statement-filter-row { display:flex; gap:.4rem; padding:0 1.15rem .9rem; border-bottom:1px solid rgba(226,232,240,.82); }
 .statement-filter { min-height:1.95rem; padding:.38rem .65rem; border:1px solid transparent; border-radius:999px; color:#64748b; background:transparent; font-size:.58rem; font-weight:800; transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease; }
@@ -87,7 +87,7 @@
 .statement-memo { overflow:hidden; max-width:22rem; color:#94a3b8; font-size:.54rem; font-weight:650; line-height:1.3; text-overflow:ellipsis; white-space:nowrap; }
 
 .statement-pills { display:flex; flex-wrap:wrap; gap:.32rem; }
-.statement-pill { display:inline-flex; min-width:0; min-height:1.62rem; align-items:center; gap:.3rem; padding:.27rem .48rem; border:1px solid transparent; border-radius:999px; font-size:.52rem; font-weight:760; line-height:1.1; transition:transform 130ms ease,box-shadow 130ms ease; }
+.statement-pill { display:inline-flex; min-width:0; min-height:1.62rem; align-items:center; gap:.3rem; padding:.27rem .48rem; border:1px solid transparent; border-radius:var(--ui-radius-pill,999px); font-size:.52rem; font-weight:760; line-height:1.1; transition:transform 130ms ease,box-shadow 130ms ease; }
 a.statement-pill:hover { transform:translateY(-1px); box-shadow:0 7px 12px -11px currentColor; }
 .statement-pill i { flex:0 0 auto; font-size:.48rem; }
 .statement-pill-value { overflow:hidden; max-width:9.5rem; text-overflow:ellipsis; white-space:nowrap; }

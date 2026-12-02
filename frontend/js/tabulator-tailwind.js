@@ -9,7 +9,7 @@ function ensureModernTableStyles() {
     const source = document.currentScript && document.currentScript.src;
     link.id = 'modern-tables-css';
     link.rel = 'stylesheet';
-    link.href = source ? new URL('../modern_tables.css?v=20261202-pill-ellipsis', source).href : 'modern_tables.css?v=20261202-pill-ellipsis';
+    link.href = source ? new URL('../modern_tables.css?v=20261202-tokens', source).href : 'modern_tables.css?v=20261202-tokens';
     document.head.appendChild(link);
 }
 

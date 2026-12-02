@@ -1,0 +1,30 @@
+/* Shared design tokens. Components read these variables; Glass values sit on
+   :root and the Paper view overrides values on body.theme-professional, so a
+   theme changes values instead of out-ranking component rules with !important.
+   Every var() use keeps a Glass fallback, so pages without this file still work. */
+:root {
+  --ui-ink:#0f172a;
+  --ui-muted:#64748b;
+  --ui-rule:rgba(148,163,184,.22);
+  --ui-radius-pill:999px;
+  --ui-radius-control:.75rem;
+  --ui-pill-shadow:inset 0 0 0 1px rgba(255,255,255,.58);
+  --ui-pill-min-height:1.72rem;
+  --ui-pill-padding-block:.28rem;
+  --ui-shadow-card:0 0 0 1px rgba(148,163,184,.22), 0 1px 2px rgba(15,23,42,.05);
+  --ui-help-bg:rgba(255,255,255,.78);
+}
+
+body.theme-professional {
+  --ui-ink:var(--paper-ink,#292923);
+  --ui-muted:var(--paper-muted,#66675e);
+  --ui-rule:var(--paper-rule,#deded4);
+  --ui-radius-pill:.2rem;
+  --ui-radius-control:var(--paper-control-radius,.18rem);
+  --ui-pill-shadow:none;
+  --ui-shadow-card:none;
+  --ui-help-bg:transparent;
+}
+@media (min-width:768px) {
+  body.theme-professional { --ui-pill-min-height:1.45rem; --ui-pill-padding-block:.2rem; }
+}

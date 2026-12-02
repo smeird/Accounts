@@ -25,6 +25,13 @@ const attachSidebarSearchHandler = (root = document) => {
   });
 };
 
+  if (!document.getElementById('tokens-css')) {
+    const tokensLink = document.createElement('link');
+    tokensLink.id = 'tokens-css';
+    tokensLink.rel = 'stylesheet';
+    tokensLink.href = resolveFrontendAsset('css/tokens.css?v=20261202-tokens');
+    document.head.appendChild(tokensLink);
+  }
   if (!document.getElementById('cards-css')) {
     const cardLink = document.createElement('link');
     cardLink.id = 'cards-css';
@@ -37,7 +44,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const sidebarLink = document.createElement('link');
     sidebarLink.id = 'sidebar-css';
     sidebarLink.rel = 'stylesheet';
-    sidebarLink.href = resolveFrontendAsset('sidebar.css?v=20261202-short-screens');
+    sidebarLink.href = resolveFrontendAsset('sidebar.css?v=20261202-tokens');
     document.head.appendChild(sidebarLink);
   }
 
@@ -46,7 +53,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const themeLink = document.createElement('link');
     themeLink.id = 'theme-professional-css';
     themeLink.rel = 'stylesheet';
-    themeLink.href = resolveFrontendAsset('css/theme-professional.css?v=20261202-paper-vocabulary');
+    themeLink.href = resolveFrontendAsset('css/theme-professional.css?v=20261202-tokens');
     document.head.appendChild(themeLink);
   }
 
@@ -54,7 +61,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const preferencesLink = document.createElement('link');
     preferencesLink.id = 'interface-preferences-css';
     preferencesLink.rel = 'stylesheet';
-    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261202-design-cleanup');
+    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261202-tokens');
     document.head.appendChild(preferencesLink);
   }
 
