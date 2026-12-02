@@ -29,6 +29,13 @@ sudo nginx -t
 sudo systemctl status nginx php8.5-fpm postgresql
 ```
 
+The Nginx site serves only the application's entry points and assets; any other file in the checkout returns 404. After changing the site block or the cache snippet, check from outside the host that a repository file such as `/AGENTS.md` returns 404 and that pages carry the security headers:
+
+```bash
+curl -sI https://newaccounts.smeird.com/AGENTS.md | head -1
+curl -sI https://newaccounts.smeird.com/frontend/instant.html | grep -iE 'strict-transport|x-frame|x-content-type'
+```
+
 ## Fresh Ubuntu installation
 
 The [README quick install](../README.md#fresh-ubuntu-installation) provisions a new Accounts instance on Ubuntu 26.04 LTS using the distribution packages. Before running it:

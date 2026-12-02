@@ -1802,6 +1802,12 @@ assertEqual(true, str_contains($frontendCachePolicy, 'application/manifest+json 
 assertEqual(true, str_contains($frontendCachePolicy, 'location = /sw.js'), 'Nginx cache policy covers the root service worker');
 assertEqual(true, str_contains($frontendCachePolicy, 'add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;'), 'Nginx prevents caching of static page shells');
 assertEqual(3, substr_count($frontendCachePolicy, 'add_header Cache-Control "no-cache, must-revalidate, max-age=0" always;'), 'Nginx requires revalidation of assets, manifests and the service worker');
+// Locations that add cache headers drop server-level add_header lines, so each
+// one must repeat the security headers itself.
+$frontendCacheLocations = preg_match_all('/^location /m', $frontendCachePolicy);
+assertEqual($frontendCacheLocations, substr_count($frontendCachePolicy, 'add_header X-Content-Type-Options nosniff always;'), 'Every cached static location keeps the nosniff header');
+assertEqual($frontendCacheLocations, substr_count($frontendCachePolicy, 'add_header Strict-Transport-Security'), 'Every cached static location keeps the HSTS header');
+assertEqual(true, str_contains($frontendCachePolicy, 'add_header X-Frame-Options SAMEORIGIN always;'), 'Static page shells refuse cross-origin framing');
 $staticPagesMissingCacheMeta = [];
 foreach (glob(__DIR__ . '/../frontend/*.html') as $staticPage) {
     if (strpos((string)file_get_contents($staticPage), 'http-equiv="Cache-Control"') === false) {
