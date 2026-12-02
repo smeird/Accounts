@@ -191,3 +191,14 @@ main > header.page-header.page-header--with-controls { flex-wrap:wrap; }
   backdrop-filter:none!important;
 }
 body.theme-professional .page-header-controls { border-top-color:var(--paper-rule,#deded4); }
+
+/* Previous/next arrows for month and year pickers. */
+.select-stepper { display:flex; align-items:center; gap:.3rem; min-width:0; }
+.select-stepper select { min-width:0; flex:1 1 auto; }
+.select-stepper__button { display:inline-grid; flex:0 0 auto; width:2.25rem; height:2.25rem; place-items:center; border:1px solid rgba(148,163,184,.45); border-radius:var(--ui-radius-control,.75rem); color:var(--brand-color-700,#4338ca); background:rgba(255,255,255,.8); font-size:.75rem; cursor:pointer; }
+.select-stepper__button:hover:not(:disabled) { border-color:var(--brand-color-600,#4f46e5); }
+.select-stepper__button:disabled { opacity:.35; cursor:default; }
+.select-stepper__button:focus-visible { outline:3px solid rgba(var(--brand-color-rgb,79,70,229),.3); outline-offset:2px; }
+.statement-month-step { align-self:flex-end; margin-bottom:.1rem; }
+body.theme-professional .select-stepper__button { background:transparent; }
+@media (max-width:767px) { .select-stepper__button { width:44px; height:44px; } }

@@ -148,6 +148,8 @@
     function renderMetrics(metrics) {
         document.getElementById('tagging-coverage').textContent = `${Number(metrics.coverage || 0).toFixed(1)}%`;
         document.getElementById('tagging-coverage-bar').style.width = `${Math.min(100, Number(metrics.coverage || 0))}%`;
+        const reviewUntagged = document.getElementById('metric-untagged-review');
+        if (reviewUntagged) reviewUntagged.hidden = !(Number(metrics.untagged) > 0);
         TransactionDrilldown.linkify('metric-untagged',{dimension:'tag',unclassified:true,direction:'all',transfer_scope:'exclude',ignored_scope:'exclude',label:'Untagged transactions'},number(metrics.untagged),'View untagged transactions');
         document.getElementById('metric-tags').textContent = number(metrics.active_tags);
         document.getElementById('metric-tags-detail').textContent = `${number(metrics.unused_tags)} unused · ${number(metrics.active_tags)} active`;
@@ -159,6 +161,7 @@
         document.getElementById('rules-broad').textContent = number(metrics.broad_rules);
     }
 
+    document.getElementById('metric-untagged-review')?.addEventListener('click', event => window.ReviewLauncher?.start({ button: event.currentTarget }));
     const inboxSearch = document.getElementById('inbox-search');
     const workspaceUrl = '../php_backend/public/tagging_workspace.php';
     let inboxRequest = 0;

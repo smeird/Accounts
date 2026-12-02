@@ -131,6 +131,22 @@
         sessionDialog?.classList.remove('web-app-reauth');
         return true;
     }
+    // A resume refresh keeps the reader's place: only the main panel's scroll
+    // offset for this page is kept, briefly, in session storage (no figures).
+    const RESUME_SCROLL_KEY = 'accounts-resume-scroll';
+    function mainScroller() { return document.querySelector('.app-shell-main') || document.querySelector('main') || document.scrollingElement; }
+    function rememberResumeScroll() {
+        try { sessionStorage.setItem(RESUME_SCROLL_KEY, JSON.stringify({ path: location.pathname + location.search, top: mainScroller()?.scrollTop || 0, at: Date.now() })); } catch (_) {}
+    }
+    function restoreResumeScroll() {
+        let saved = null;
+        try { saved = JSON.parse(sessionStorage.getItem(RESUME_SCROLL_KEY) || 'null'); sessionStorage.removeItem(RESUME_SCROLL_KEY); } catch (_) { return; }
+        if (!saved || saved.path !== location.pathname + location.search || Date.now() - saved.at > 60000 || !(saved.top > 0)) return;
+        // Wait for dashboards to render their figures before scrolling.
+        window.addEventListener('load', () => setTimeout(() => { const scroller = mainScroller(); if (scroller) scroller.scrollTop = saved.top; }, 600), { once: true });
+    }
+    restoreResumeScroll();
+
     async function resume() {
         if (resumePromise || (!document.getElementById('menu') && !document.body.hasAttribute('data-phone-app')) || navigator.onLine === false) return;
         resumePromise = (async () => {
@@ -148,7 +164,7 @@
                     if (accepted) { displayedImportRevision = latestImportRevision; hideConnection(); }
                     else showConnection('A new statement has been imported. Save or discard your unfinished edits before refreshing.');
                 }
-                else if (document.body.hasAttribute('data-resume-refresh')) location.reload();
+                else if (document.body.hasAttribute('data-resume-refresh')) { rememberResumeScroll(); location.reload(); }
                 else showConnection('A new statement has been imported. Refresh to load the updated accounts.');
             } catch (_) { showConnection('Unable to reach the server. Your open edits have been kept. Try again when connected.'); }
         })();

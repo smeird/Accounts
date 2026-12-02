@@ -53,7 +53,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const themeLink = document.createElement('link');
     themeLink.id = 'theme-professional-css';
     themeLink.rel = 'stylesheet';
-    themeLink.href = resolveFrontendAsset('css/theme-professional.css?v=20261202-tokens');
+    themeLink.href = resolveFrontendAsset('css/theme-professional.css?v=20261202-desktop-polish');
     document.head.appendChild(themeLink);
   }
 
@@ -61,7 +61,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const preferencesLink = document.createElement('link');
     preferencesLink.id = 'interface-preferences-css';
     preferencesLink.rel = 'stylesheet';
-    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261202-tokens');
+    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261202-desktop-polish');
     document.head.appendChild(preferencesLink);
   }
 

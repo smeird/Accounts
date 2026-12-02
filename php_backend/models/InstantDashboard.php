@@ -469,7 +469,7 @@ class InstantDashboard {
                 'type' => 'tags',
                 'severity' => $untaggedCount >= 25 ? 'watch' : 'info',
                 'title' => number_format($untaggedCount) . ' transactions need tags',
-                'detail' => 'Completing these improves every category and budget view.',
+                'detail' => 'Review them one by one; each tag improves your category and budget views.',
                 'href' => 'missing_tags.html',
             ];
         }

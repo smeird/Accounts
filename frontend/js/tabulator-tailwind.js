@@ -9,7 +9,7 @@ function ensureModernTableStyles() {
     const source = document.currentScript && document.currentScript.src;
     link.id = 'modern-tables-css';
     link.rel = 'stylesheet';
-    link.href = source ? new URL('../modern_tables.css?v=20261202-tokens', source).href : 'modern_tables.css?v=20261202-tokens';
+    link.href = source ? new URL('../modern_tables.css?v=20261202-desktop-polish', source).href : 'modern_tables.css?v=20261202-desktop-polish';
     document.head.appendChild(link);
 }
 
@@ -381,6 +381,16 @@ function tailwindTabulator(element, options) {
         paginator.classList.add('p-2', 'rounded-b-lg', 'ops-table-paginator');
         paginator.style.backgroundColor = '';
     }
+
+    // A single page needs no paging controls; other footer content stays.
+    const syncPaginator = function () {
+        const pager = el.querySelector('.tabulator-paginator');
+        if (!pager || typeof table.getPageMax !== 'function') return;
+        let pages = 1;
+        try { pages = Number(table.getPageMax()) || 1; } catch (_) { return; }
+        pager.classList.toggle('is-single-page', pages <= 1);
+    };
+    ['dataProcessed', 'dataFiltered', 'pageLoaded', 'renderComplete'].forEach(event => table.on(event, syncPaginator));
 
     const media = window.matchMedia('(max-width: 720px)');
     const redrawForViewport = function () { table.redraw(); };

@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="vendor/tailwind/tailwind.min.css">
 
     <link rel="stylesheet" href="operational_ui.css?v=20261005-full-width">
-    <link rel="stylesheet" href="monthly_statement.css?v=20261202-tokens">
+    <link rel="stylesheet" href="monthly_statement.css?v=20261202-desktop-polish">
 
     <!-- Font Awesome icons loaded via menu.js -->
 </head>
@@ -85,9 +85,10 @@
                             <h2 id="statement-ledger-title">Monthly activity</h2>
                             <span id="statement-result-count" class="statement-count" aria-live="polite">Loading</span>
                         </div>
-                        <p>Each row shows its segment and tag (hover a tag for its category). Missing classifications are flagged, and groups can be set from any row.</p>
+                        <p>Hover a tag to see its category. Missing classifications are flagged.</p>
                     </div>
                     <div class="statement-table-tools">
+                        <button id="statement-review" type="button" class="statement-fix-link statement-review-button" hidden><i class="fas fa-list-check" aria-hidden="true"></i><span>Review</span></button>
                         <a href="ai_data_fix.html" class="statement-fix-link"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Fix a tagging mistake</span></a>
                         <label class="statement-search" for="statement-search">
                             <i class="fas fa-search" aria-hidden="true"></i>
@@ -140,9 +141,10 @@
                         <p class="statement-kicker">Spending composition</p>
                         <h2 id="statement-chart-title">Where the month went</h2>
                     </div>
-                    <p>Select a category in the chart to show its spending transactions above. Choose All activity to clear the category filter.</p>
+                    <p>Click a category to filter the transactions above.</p>
                 </header>
                 <div id="category-donut" class="statement-chart" data-chart-desc="Donut chart of spending by category for the selected month."></div>
+                <div id="statement-budgets" class="statement-budgets" aria-label="Budget progress this month" hidden></div>
             </section>
         </main>
     </div>
@@ -152,14 +154,15 @@ const pageMain = document.querySelector('main.ops-main');
 window.renderPageHeader(pageMain, {
     title: 'Monthly Activity',
     breadcrumb: 'Overview',
-    subtitle: 'Review every transaction with compact colour-coded classifications, then open any line that needs attention.'
+    subtitle: 'Every transaction in the month, with its classification.'
 });
 </script>
     <script src="js/menu.js"></script>
     <script src="js/input_help.js"></script>
     <script src="js/color_map.js?v=20260814-lazy-charts"></script>
     <script src="js/overlay.js"></script>
+    <script src="js/review_launcher.js?v=20261202-desktop-polish"></script>
     <script src="js/transaction_drilldown.js"></script>
-    <script src="js/monthly_statement.js?v=20261202-fewer-pills"></script>
+    <script src="js/monthly_statement.js?v=20261202-desktop-polish"></script>
 </body>
 </html>

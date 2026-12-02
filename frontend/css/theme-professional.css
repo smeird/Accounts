@@ -1087,3 +1087,5 @@ body.theme-professional .ops-main span:is([class*="__icon"],[class*="-icon"],.pr
 }
 body.theme-professional .ops-main span:is([class*="__icon"],[class*="-icon"],.process-hero__core,.process-node):not(.statement-transaction-icon) > :is(i,svg) { color:inherit!important; }
 body.theme-professional .ops-main .statement-transaction-icon { background:transparent; box-shadow:none; }
+/* Secondary "Fix a tagging mistake" links stay quiet text links in Paper. */
+body.theme-professional .ops-main a:is(.modern-table-fix-link,.statement-fix-link){border-color:transparent!important;background:transparent!important}

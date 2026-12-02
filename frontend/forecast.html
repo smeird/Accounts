@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="operational_ui.css?v=20261005-full-width">
     <link rel="stylesheet" href="forecast.css?v=20261005-full-width">
 </head>
-<body class="ops-body dashboard-page forecast-page">
+<body data-resume-refresh class="ops-body dashboard-page forecast-page">
     <div class="flex min-h-screen">
         <nav id="menu" class="hidden md:flex md:flex-col w-64 flex-shrink-0 bg-transparent p-6 overflow-y-auto"></nav>
         <main id="forecast-main" class="ops-main forecast-main flex-1 min-w-0 overflow-x-hidden" aria-busy="true">
@@ -121,7 +121,7 @@
         window.renderPageHeader(document.querySelector('main.ops-main'), {
             title: '12-Month Forecast',
             breadcrumb: 'Insights',
-            subtitle: 'A practical view of where today’s income and spending patterns could take you over the next year.'
+            subtitle: 'Where today’s income and spending could take you over the next year.'
         });
     </script>
     <script src="js/menu.js"></script>

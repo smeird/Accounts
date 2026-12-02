@@ -130,3 +130,5 @@
 
 /* Glass: the tagging brief uses the shared navy hero. */
 body.site-system-page.tagging-page:not(.theme-professional) .tagging-hero { background:var(--glass-hero-background); box-shadow:var(--glass-hero-shadow); }
+
+.tagging-metric-action { margin-top:.5rem; min-height:2rem; padding:.3rem .65rem; font-size:.75rem; }

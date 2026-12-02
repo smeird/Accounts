@@ -193,3 +193,23 @@ a.statement-pill:hover { transform:translateY(-1px); box-shadow:0 7px 12px -11px
     tr:hover .statement-group-editor--empty,
     tr:focus-within .statement-group-editor--empty { opacity:1; }
 }
+
+/* Budget progress under the spending breakdown. */
+.statement-budgets { margin-top:1rem; padding-top:1rem; border-top:1px solid rgba(148,163,184,.22); }
+.statement-budgets__title { margin:0 0 .6rem; color:#0f172a; font-size:.875rem; font-weight:700; }
+.statement-budgets__list { display:grid; grid-template-columns:repeat(auto-fill,minmax(14rem,1fr)); gap:.75rem 1.25rem; }
+.statement-budget { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.2rem .5rem; align-items:baseline; }
+.statement-budget__name { overflow-wrap:anywhere; color:#334155; font-size:.8125rem; font-weight:600; }
+.statement-budget__value { color:#0f766e; font-size:.8125rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.statement-budget__bar { grid-column:1 / -1; height:.35rem; overflow:hidden; border-radius:999px; background:rgba(148,163,184,.25); }
+.statement-budget__bar span { display:block; height:100%; border-radius:inherit; background:#0f9f92; }
+.statement-budget__meta { grid-column:1 / -1; color:#64748b; font-size:.6875rem; font-variant-numeric:tabular-nums; }
+.statement-budget.is-watch .statement-budget__value { color:#b45309; }
+.statement-budget.is-watch .statement-budget__bar span { background:#f59e0b; }
+.statement-budget.is-over .statement-budget__value { color:#b91c1c; }
+.statement-budget.is-over .statement-budget__bar span { background:#dc2626; }
+.statement-budgets__link { display:inline-block; margin-top:.75rem; font-size:.8125rem; font-weight:600; }
+body.theme-professional .statement-budget__bar { border-radius:0; }
+/* "Fix a tagging mistake" reads as a quiet secondary link beside Review. */
+a.statement-fix-link{border-color:transparent;background:transparent;padding-inline:.25rem;font-weight:600;color:var(--brand-color-700,#4338ca)}
+a.statement-fix-link:hover{background:transparent;text-decoration:underline}

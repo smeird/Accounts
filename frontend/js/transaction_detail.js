@@ -197,7 +197,32 @@
         catch(error){if(error.name==='AbortError')return;byId('tag-results').replaceChildren();setTagPickerOpen(false);setTagSearchStatus(error.message||'Existing tags could not be loaded.','error');}
     }
 
+    // One-click suggestions above the picker: tags used for the same merchant
+    // first, then recent tags (PhoneClassification::suggestions). Choosing one
+    // fills the picker like a manual choice; Save is still required.
+    async function loadTagSuggestions(tx) {
+        try {
+            const data=await requestJson('../php_backend/public/phone_transaction.php?id='+encodeURIComponent(tx.id));
+            const suggestions=data.can_classify&&Array.isArray(data.suggestions)?data.suggestions:[];
+            if(!suggestions.length)return;
+            const box=document.createElement('div');box.className='transaction-tag-suggestions';box.setAttribute('role','group');box.setAttribute('aria-label','Suggested tags');
+            const label=document.createElement('span');label.className='transaction-tag-suggestions__label';label.textContent='Suggested';box.appendChild(label);
+            suggestions.forEach(tag=>{
+                const chip=document.createElement('button');chip.type='button';chip.className='transaction-tag-suggestion';chip.setAttribute('aria-pressed','false');
+                chip.setAttribute('aria-label','Use tag '+tag.name+': '+tag.reason);chip.title=tag.reason;
+                const name=document.createElement('strong');name.textContent=tag.name;
+                const reason=document.createElement('span');reason.textContent=tag.reason;
+                chip.append(name,reason);
+                chip.addEventListener('click',()=>{selectExistingTag(tag);box.querySelectorAll('button').forEach(other=>other.setAttribute('aria-pressed',String(other===chip)));});
+                box.appendChild(chip);
+            });
+            byId('transaction-tag-picker').before(box);
+            byId('tag-search').addEventListener('input',()=>box.querySelectorAll('button').forEach(other=>other.setAttribute('aria-pressed','false')));
+        } catch (_) { /* Suggestions are optional; the picker still works. */ }
+    }
+
     function configureTagPicker(tx) {
+        loadTagSuggestions(tx);
         const picker=byId('transaction-tag-picker'),search=byId('tag-search'),tagInput=byId('tag');
         if(tx.tag_id&&tx.tag_name)selectExistingTag({id:tx.tag_id,name:tx.tag_name});
         else if(tx.tag_name)tagInput.value=tx.tag_name;

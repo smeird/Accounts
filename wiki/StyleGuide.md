@@ -15,6 +15,13 @@ Keep the six sidebar groups stable:
 
 Navigation labels describe the user’s goal, not the implementation. Keep existing URLs stable when renaming or consolidating pages.
 
+### Controls and empty states
+
+- Month and year pickers get previous/next arrows via `frontend/js/select_stepper.js`; the selected month carries across pages for the session.
+- One primary action per area. Secondary actions (for example "Fix a tagging mistake") are quiet text links; group or drop the rest.
+- Hide what is not set up or not needed: empty planner cards collapse to one line, single-page tables hide paging, budget progress appears only when budgets exist.
+- Page subtitles are one short sentence; longer explanations belong in the "?" help.
+
 ### Design tokens
 
 Theme differences are expressed as values in `frontend/css/tokens.css`: Glass on `:root`, Paper on `body.theme-professional` (for example `--ui-radius-pill`, `--ui-pill-shadow`, `--ui-shadow-card`, `--ui-ink`, `--ui-muted`, `--ui-rule`). Components read these with a Glass fallback, and the sidebar uses its own `--menu-*` tokens. When a component needs a different look in Paper, add or reuse a token instead of writing a higher-specificity override, and avoid `!important` unless a rule genuinely has to beat Tailwind, inline styles or another important rule.

@@ -352,6 +352,11 @@
         byId('comparison-select').value = validComparisons.includes(params.get('compare')) ? params.get('compare') : 'previous_year';
         if (years.includes(Number(params.get('year')))) yearSelect.value = params.get('year');
         if ([...monthSelect.options].some(option => option.value === params.get('month'))) monthSelect.value = params.get('month');
+        else {
+            // Without a month in the URL, reuse the month last chosen on Monthly Activity or Trends this session.
+            let remembered = null; try { remembered = sessionStorage.getItem('accounts-selected-month'); } catch (_) {}
+            if (remembered && [...monthSelect.options].some(option => option.value === remembered)) monthSelect.value = remembered;
+        }
         const bounds = availableBounds(); byId('start-date').value = params.get('start') || iso(bounds.start); byId('end-date').value = params.get('end') || iso(bounds.end);
         syncContextControls();
     }
@@ -367,6 +372,9 @@
     }
 
     ['period-select', 'month-select', 'year-select', 'comparison-select', 'dimension-select', 'start-date', 'end-date'].forEach(id => byId(id).addEventListener('change', load));
+    byId('month-select').addEventListener('change', () => { try { sessionStorage.setItem('accounts-selected-month', byId('month-select').value); } catch (_) {} });
+    window.SelectStepper?.attach(byId('month-select'), 'month');
+    window.SelectStepper?.attach(byId('year-select'), 'year');
     byId('trends-refresh').addEventListener('click', load);
     byId('trends-show-more').addEventListener('click', function () { showAllRows = !showAllRows; if (currentData) renderTableRows(currentData); });
     initialise();

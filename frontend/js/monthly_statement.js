@@ -413,7 +413,22 @@
         return empty;
     }
 
+    // Entries missing a tag or category can be classified one after another in
+    // the Save-and-next review; transfers are never included.
+    const reviewButton = document.getElementById('statement-review');
+    function reviewCandidates() {
+        return state.transactions.filter(transaction => !isTransfer(transaction) && (!transaction.tag_name || !transaction.category_name));
+    }
+    function updateReviewButton() {
+        if (!reviewButton) return;
+        const candidates = reviewCandidates();
+        reviewButton.hidden = !candidates.length;
+        reviewButton.querySelector('span').textContent = `Review ${integer.format(candidates.length)} to classify`;
+        reviewButton.setAttribute('aria-label', `Review ${candidates.length} transactions that need a tag or category`);
+    }
+    reviewButton?.addEventListener('click', () => window.ReviewLauncher?.start({ ids: reviewCandidates().map(transaction => transaction.id), button: reviewButton }));
     function renderTable() {
+        updateReviewButton();
         const filtered = visibleTransactions();
         const visible = filtered.slice(0, state.limit);
         resultCount.textContent = state.category ? `${integer.format(filtered.length)} in ${state.category}` : `${integer.format(filtered.length)} shown`;
@@ -479,6 +494,29 @@
         window.showMessage(message, tone);
     }
 
+    // Budget progress beside the spending breakdown, loaded after the ledger and
+    // hidden when the month has no budgets.
+    async function renderBudgets(year, month, sequence) {
+        const host = document.getElementById('statement-budgets');
+        if (!host) return;
+        try {
+            const rows = await requestJson(`../php_backend/public/budgets.php?year=${year}&month=${month}`);
+            if (sequence !== loadSequence) return;
+            if (!Array.isArray(rows) || !rows.length) { host.hidden = true; return; }
+            const list = element('div', 'statement-budgets__list');
+            rows.slice().sort((a, b) => (Number(b.spent) / Math.max(Number(b.amount), 0.01)) - (Number(a.spent) / Math.max(Number(a.amount), 0.01))).forEach(row => {
+                const amount = Number(row.amount) || 0, left = Number(row.left) || 0, used = amount > 0 ? Number(row.spent) / amount * 100 : 0;
+                const item = element('div', 'statement-budget' + (left < 0 ? ' is-over' : used >= 85 ? ' is-watch' : ''));
+                const bar = element('span', 'statement-budget__bar'); const fill = element('span', ''); fill.style.width = Math.min(100, Math.max(0, used)).toFixed(1) + '%'; bar.appendChild(fill);
+                item.append(element('span', 'statement-budget__name', row.category), element('strong', 'statement-budget__value', left < 0 ? `${currency.format(-left)} over` : `${currency.format(left)} left`), bar, element('span', 'statement-budget__meta', `${currency.format(Number(row.spent) || 0)} of ${currency.format(amount)}`));
+                list.appendChild(item);
+            });
+            const link = element('a', 'statement-budgets__link', 'Manage budgets'); link.href = 'budgets.html';
+            host.replaceChildren(element('h3', 'statement-budgets__title', 'Budgets this month'), list, link);
+            host.hidden = false;
+        } catch (_) { host.hidden = true; }
+    }
+
     function renderChart(spending, previousSpending) {
         if (!window.Highcharts || !chartContainer) return;
         if (state.chart) state.chart.destroy();
@@ -535,6 +573,11 @@
         const month = Number(monthSelect.value);
         const year = Number(yearSelect.value);
         if (!month || !year) return;
+        // Remember the month for this session and keep it in the address for bookmarks.
+        try { sessionStorage.setItem(MONTH_KEY, monthKey(year, month)); } catch (_) {}
+        const address = new URL(location.href); address.searchParams.set('year', String(year)); address.searchParams.set('month', String(month));
+        history.replaceState(history.state, '', address.href);
+        updateMonthSteps();
         const selectedDate = new Date(year, month - 1, 1);
         const title = `Monthly Activity — ${longMonth.format(selectedDate)} ${year}`;
         window.updatePageHeader(pageMain, { title });
@@ -577,6 +620,7 @@
             ]);
             if (sequence !== loadSequence) return;
             chartData = renderMetrics(state.transactions, previousRaw.map(normalise), recurring, balance, year, month);
+            renderBudgets(year, month, sequence);
             highchartsReady.then(highcharts => {
                 if (highcharts && sequence === loadSequence) renderChart(chartData.spending, chartData.previousSpending);
             });
@@ -586,6 +630,30 @@
         }
     }
 
+    // Months with statements, newest first, for the previous/next arrows.
+    let orderedMonths = [];
+    const MONTH_KEY = 'accounts-selected-month';
+    const monthKey = (year, month) => `${year}-${String(month).padStart(2, '0')}`;
+    const olderButton = document.createElement('button');
+    const newerButton = document.createElement('button');
+    [[olderButton, 'fa-chevron-left', 'Previous month'], [newerButton, 'fa-chevron-right', 'Next month']].forEach(([button, icon, label]) => {
+        button.type = 'button'; button.className = 'select-stepper__button statement-month-step'; button.setAttribute('aria-label', label);
+        const glyph = document.createElement('i'); glyph.className = 'fas ' + icon; glyph.setAttribute('aria-hidden', 'true'); button.appendChild(glyph);
+    });
+    function selectedIndex() { return orderedMonths.indexOf(monthKey(yearSelect.value, monthSelect.value)); }
+    function updateMonthSteps() {
+        const index = selectedIndex();
+        olderButton.disabled = index < 0 || index >= orderedMonths.length - 1;
+        newerButton.disabled = index <= 0;
+    }
+    function stepMonth(delta, monthsByYear) {
+        const target = orderedMonths[selectedIndex() + delta];
+        if (!target) return;
+        const [year, month] = target.split('-');
+        if (yearSelect.value !== year) { yearSelect.value = year; populateMonthOptions(monthsByYear, year); }
+        monthSelect.value = String(Number(month));
+        loadTransactions();
+    }
     function populateMonthOptions(monthsByYear, year) {
         monthSelect.replaceChildren();
         (monthsByYear[year] || []).forEach(month => {
@@ -618,12 +686,24 @@
         }
         const years = Object.keys(monthsByYear).sort((left, right) => Number(right) - Number(left));
         yearSelect.replaceChildren(...years.map(year => new Option(year, year)));
-        const initialYear = paramYear && monthsByYear[paramYear] ? paramYear : years[0];
+        orderedMonths = years.flatMap(year => monthsByYear[year].map(month => monthKey(year, month)));
+        let rememberedYear = null, rememberedMonth = null;
+        if (!paramYear && !paramMonth) {
+            try { const saved = sessionStorage.getItem(MONTH_KEY); if (saved && orderedMonths.includes(saved)) [rememberedYear, rememberedMonth] = saved.split('-'); } catch (_) {}
+        }
+        const startYear = paramYear || rememberedYear;
+        const initialYear = startYear && monthsByYear[startYear] ? startYear : years[0];
         yearSelect.value = initialYear;
         populateMonthOptions(monthsByYear, initialYear);
-        const requestedMonth = Number(paramMonth);
+        const requestedMonth = Number(paramMonth || rememberedMonth);
         if (requestedMonth && monthsByYear[initialYear].includes(requestedMonth)) monthSelect.value = String(requestedMonth);
         yearSelect.addEventListener('change', () => populateMonthOptions(monthsByYear, yearSelect.value));
+        // Newest-first list, so "previous" moves to a higher index.
+        olderButton.addEventListener('click', () => stepMonth(1, monthsByYear));
+        newerButton.addEventListener('click', () => stepMonth(-1, monthsByYear));
+        yearSelect.parentElement.before(olderButton);
+        monthSelect.parentElement.after(newerButton);
+        updateMonthSteps();
         loadTransactions();
     }
 

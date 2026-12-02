@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="site_system.css">
     <link rel="stylesheet" href="utility_refresh.css?v=20261005-full-width">
     <link rel="stylesheet" href="vendor/tabulator/6.5.0/tabulator_simple.min.css">
-    <link rel="stylesheet" href="tagging.css?v=20261202-design-cleanup">
+    <link rel="stylesheet" href="tagging.css?v=20261202-desktop-polish">
 </head>
 <body class="ops-body tagging-page">
 <div class="flex min-h-screen">
@@ -39,7 +39,7 @@
         </section>
 
         <section class="tagging-metrics" aria-label="Tagging health" data-no-card="true">
-            <article><span>Needs attention</span><strong id="metric-untagged">—</strong><small>untagged transactions</small></article>
+            <article><span>Needs attention</span><strong id="metric-untagged">—</strong><small>untagged transactions</small><button id="metric-untagged-review" type="button" class="tagging-secondary tagging-metric-action" hidden>Review one by one</button></article>
             <article><span>Canonical catalogue</span><strong id="metric-tags">—</strong><small id="metric-tags-detail">active reusable tags</small></article>
             <article><span>Saved rules</span><strong id="metric-rules">—</strong><small id="metric-rules-detail">deterministic matches</small></article>
             <article><span>Category gaps</span><strong id="metric-gaps">—</strong><small>tags awaiting a reporting home</small></article>
@@ -191,10 +191,10 @@
 
 <script src="js/page_header.js"></script>
 <script>window.renderPageHeader(document.querySelector('main.ops-main'), { title: 'Tagging', breadcrumb: 'Organise', subtitle: 'One place to maintain transaction language, rules and automation.' });</script>
-<script src="js/menu.js"></script><script src="js/input_help.js"></script><script src="js/overlay.js"></script>
+<script src="js/menu.js"></script><script src="js/input_help.js"></script><script src="js/overlay.js"></script><script src="js/review_launcher.js?v=20261202-desktop-polish"></script>
 <script src="vendor/tabulator/6.5.0/tabulator.min.js"></script><script src="js/tabulator-tailwind.js?v=20260815-pill-key"></script>
 <script src="js/transaction_drilldown.js"></script>
 <script src="js/tag_catalogue_suggestions.js"></script>
-<script src="js/tagging.js?v=20261202-inbox-rows"></script>
+<script src="js/tagging.js?v=20261202-desktop-polish"></script>
 </body>
 </html>

@@ -209,6 +209,10 @@
             const link = document.createElement('a');
             link.className = 'instant-attention instant-attention--' + item.severity;
             link.href = item.href;
+            // Untagged entries open the Save-and-next review; the inbox link stays as a fallback.
+            if (item.type === 'tags' && window.ReviewLauncher) {
+                link.addEventListener('click', event => { event.preventDefault(); window.ReviewLauncher.start(); });
+            }
 
             const icon = document.createElement('span');
             icon.className = 'instant-attention__icon';
@@ -403,6 +407,12 @@
                     ? 'Open the planner to review your retirement assumptions.'
                     : money.format(pensions.monthly_today)+' a month before tax in today’s money, retiring at '+pensions.retirement_age+'.')
                 : 'Add your pension pots to explore retirement income separately from your bank balances.');
+        // Show saved plans only; when neither is saved, one line replaces two empty cards.
+        const showPension=pensions?.configured||pensions?.available===false;
+        const showMortgage=mortgage?.configured||mortgage?.available===false;
+        byId('instant-pension-card').hidden=!showPension;
+        byId('instant-mortgage-card').hidden=!showMortgage;
+        byId('instant-plans-empty').hidden=showPension||showMortgage;
         window.AppCharts.whenVisible(byId('instant-cashflow-chart'), () => renderTrend(data.trend || []));
         renderAttention(data.attention || []);
         renderCategories(data.top_categories || []);
