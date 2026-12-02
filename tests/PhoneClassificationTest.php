@@ -41,3 +41,33 @@ $db->prepare("UPDATE tags SET status = 'deprecated' WHERE id = ?")->execute([$ph
 try { PhoneClassification::save($phoneId, $phoneTag, $phoneSaved['revision'], $phoneCategory, 1); $phoneRejected=false; }
 catch (InvalidArgumentException $e) { $phoneRejected=true; }
 assertEqual(true, $phoneRejected, 'Phone rejects a tag retired after selection');
+
+// Suggested tags: same-merchant history first, then recent tags; protected and
+// retired tags never appear, and suggestions match what a save will accept.
+$db->prepare("UPDATE tags SET status = 'active' WHERE id = ?")->execute([$phoneTag]);
+$db->exec('UPDATE transactions SET transfer_id = NULL, tag_id = NULL, category_id = NULL, segment_id = NULL WHERE id = ' . $phoneOtherId);
+$db->exec("INSERT INTO transactions (account_id,date,amount,description,tag_id) VALUES (1,'2026-10-02',-4.20,'phone test merchant'," . $phoneTag . ")");
+$suggestTarget = PhoneClassification::get($phoneOtherId);
+$suggested = $suggestTarget['suggestions'];
+assertEqual(true, count($suggested) >= 1 && count($suggested) <= 4, 'Phone offers between one and four suggested tags');
+assertEqual($phoneTag, $suggested[0]['id'] ?? null, 'Phone suggests the tag already used for the same merchant first');
+assertEqual(true, str_starts_with((string)($suggested[0]['reason'] ?? ''), 'Used for this merchant'), 'Phone explains a same-merchant suggestion');
+assertEqual($phoneCategory, $suggested[0]['category_id'] ?? null, 'Phone suggestion carries the category a save will check');
+assertEqual(false, in_array(Tag::getIgnoreId(), array_column($suggested, 'id'), true), 'Phone never suggests the IGNORE tag');
+$suggestedSave = PhoneClassification::save($phoneOtherId, $suggested[0]['id'], $suggestTarget['revision'], $suggested[0]['category_id'], $suggested[0]['segment_id']);
+assertEqual($phoneTag, (int)$suggestedSave['tag_id'], 'Phone saves a suggested tag through the normal checks');
+$db->prepare("UPDATE tags SET status = 'deprecated' WHERE id = ?")->execute([$phoneTag]);
+$db->exec('UPDATE transactions SET tag_id = NULL, category_id = NULL, segment_id = NULL WHERE id = ' . $phoneOtherId);
+assertEqual(false, in_array($phoneTag, array_column(PhoneClassification::get($phoneOtherId)['suggestions'], 'id'), true), 'Phone does not suggest a retired tag');
+
+// Review queue: untagged non-transfer entries, newest first, matching the Overview count.
+$queue = PhoneClassification::reviewQueue();
+$expectedUntagged = (int)$db->query('SELECT COUNT(*) FROM transactions WHERE tag_id IS NULL AND transfer_id IS NULL')->fetchColumn();
+assertEqual($expectedUntagged, $queue['total'], 'Phone review count matches untagged non-transfer entries');
+assertEqual(true, in_array($phoneOtherId, $queue['ids'], true), 'Phone review queue includes an untagged entry');
+assertEqual(false, in_array($phoneId, $queue['ids'], true), 'Phone review queue omits tagged entries');
+$db->exec("INSERT INTO transactions (account_id,date,amount,description,transfer_id) VALUES (1,'2026-10-03',-1.00,'PHONE TRANSFER',998)");
+$transferId = (int)$db->lastInsertId();
+assertEqual(false, in_array($transferId, PhoneClassification::reviewQueue()['ids'], true), 'Phone review queue omits transfers');
+assertEqual([], PhoneClassification::get($transferId)['suggestions'], 'Protected entries carry no suggested tags');
+assertEqual(true, count(PhoneClassification::reviewQueue(5)['ids']) <= 5, 'Phone review queue respects its bound');

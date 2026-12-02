@@ -21,7 +21,19 @@ $max = isset($_GET['max_amount']) ? $_GET['max_amount'] : null;
 $start = isset($_GET['start']) && $_GET['start'] !== '' ? (string)$_GET['start'] : null;
 $end = isset($_GET['end']) && $_GET['end'] !== '' ? (string)$_GET['end'] : null;
 $calendarMonth = ($_GET['calendar_month'] ?? '') === '1';
-if ($calendarMonth) { $monthNow=new DateTimeImmutable('now'); $start=$monthNow->format('Y-m-01'); $end=$monthNow->format('Y-m-t'); }
+if ($calendarMonth) {
+    // The phone's month view defaults to the current calendar month and may
+    // step back to an earlier one with month=YYYY-MM, never into the future.
+    $currentMonth = new DateTimeImmutable('first day of this month 00:00');
+    $monthNow = $currentMonth;
+    $requestedMonth = (string)($_GET['month'] ?? '');
+    if ($requestedMonth !== '') {
+        $parsed = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $requestedMonth) ? DateTimeImmutable::createFromFormat('!Y-m-d', $requestedMonth . '-01') : false;
+        if (!$parsed || $parsed > $currentMonth) { http_response_code(400); echo json_encode(['error'=>'Choose a month up to the current month.']); exit; }
+        $monthNow = $parsed;
+    }
+    $start=$monthNow->format('Y-m-01'); $end=$monthNow->format('Y-m-t');
+}
 $dimension = isset($_GET['dimension']) && $_GET['dimension'] !== '' ? (string)$_GET['dimension'] : null;
 $dimensionId = isset($_GET['dimension_id']) && $_GET['dimension_id'] !== '' ? (int)$_GET['dimension_id'] : null;
 $unclassified = isset($_GET['unclassified']) && $_GET['unclassified'] === '1';
@@ -143,7 +155,12 @@ try {
         }
     }
     $payload = ['results' => $results, 'total' => $page !== null ? $matched['summary']['non_transfer_total'] : $total, 'recent' => $recent];
-    if ($calendarMonth) $payload['period']=['start'=>$start,'end'=>$end,'label'=>$monthNow->format('F Y')];
+    if ($calendarMonth) {
+        $firstDate = Database::getConnection()->query('SELECT MIN("date") FROM "transactions"')->fetchColumn();
+        $payload['period']=['start'=>$start,'end'=>$end,'label'=>$monthNow->format('F Y'),'month'=>$monthNow->format('Y-m'),
+            'current_month'=>$currentMonth->format('Y-m'),'first_month'=>$firstDate ? substr((string)$firstDate,0,7) : $currentMonth->format('Y-m'),
+            'is_current'=>$monthNow == $currentMonth];
+    }
     if ($page !== null) { $payload['pagination']=$matched['pagination']; $payload['summary']=$matched['summary']; }
     if (isset($matched['categories'])) $payload['categories']=$matched['categories'];
     if ($evidence) $payload['evidence'] = array_diff_key($evidence, ['ids'=>true]);

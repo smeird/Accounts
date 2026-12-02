@@ -6,7 +6,10 @@ require_once __DIR__ . '/../models/Log.php';
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 try {
-    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['review'] ?? '') === '1') {
+        // Untagged entries for the phone's step-through review.
+        echo json_encode(PhoneClassification::reviewQueue(), JSON_THROW_ON_ERROR);
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'GET') {
         echo json_encode(PhoneClassification::get((int)($_GET['id'] ?? 0)), JSON_THROW_ON_ERROR);
     } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $data = json_decode(file_get_contents('php://input'), true, 32, JSON_THROW_ON_ERROR);

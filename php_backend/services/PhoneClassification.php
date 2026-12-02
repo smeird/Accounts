@@ -20,9 +20,76 @@ class PhoneClassification {
         $stmt->execute(['id' => $row['tag_id']]);
         $row['can_classify'] = $row['transfer_id'] === null
             && strtolower((string)$row['tag_name']) !== 'ignore' && $stmt->fetchColumn() !== 'system';
+        $row['suggestions'] = $row['can_classify'] ? self::suggestions($row) : [];
         // Phone details have no need for bank identifiers.
         unset($row['sort_code'], $row['account_number'], $row['ofx_id'], $row['bank_ofx_id']);
         return $row;
+    }
+
+    /**
+     * Up to four selectable tags for one-tap classification: tags already used
+     * for the same merchant wording first, then recently used tags. Only active,
+     * non-system, non-IGNORE tags qualify; nothing is created or learned. The
+     * category and segment mirror Tag::searchOptions so a save's preview check
+     * matches.
+     */
+    public static function suggestions(array $row, int $limit = 4): array {
+        $db = Database::getConnection();
+        $classification = 'SELECT t."id", t."name", ct."category_id", c."name" AS "category_name", c."segment_id", s."name" AS "segment_name" '
+            . 'FROM "tags" t '
+            . 'LEFT JOIN (SELECT "tag_id", MIN("category_id") AS "category_id" FROM "category_tags" GROUP BY "tag_id") ct ON ct."tag_id" = t."id" '
+            . 'LEFT JOIN "categories" c ON c."id" = ct."category_id" '
+            . 'LEFT JOIN "segments" s ON s."id" = c."segment_id" '
+            . "WHERE t.\"status\" = 'active' AND t.\"origin\" <> 'system' AND LOWER(t.\"name\") <> 'ignore' AND t.\"id\" = :tag";
+        $describe = $db->prepare($classification);
+        $chosen = [];
+        $add = static function (int $tagId, string $reason) use (&$chosen, $describe, $row): void {
+            if (isset($chosen[$tagId]) || $tagId === (int)($row['tag_id'] ?? 0)) return;
+            $describe->execute(['tag' => $tagId]);
+            $tag = $describe->fetch(PDO::FETCH_ASSOC);
+            if (!$tag) return;
+            $tag['id'] = (int)$tag['id'];
+            $tag['category_id'] = $tag['category_id'] === null ? null : (int)$tag['category_id'];
+            $tag['segment_id'] = $tag['segment_id'] === null ? null : (int)$tag['segment_id'];
+            $tag['reason'] = $reason;
+            $chosen[$tagId] = $tag;
+        };
+
+        $description = trim((string)($row['description'] ?? ''));
+        if ($description !== '') {
+            $stmt = $db->prepare('SELECT "tag_id", COUNT(*) AS "uses", MAX("date") AS "latest" FROM "transactions" '
+                . 'WHERE "tag_id" IS NOT NULL AND "transfer_id" IS NULL AND "id" <> :id AND LOWER(TRIM("description")) = LOWER(:description) '
+                . 'GROUP BY "tag_id" ORDER BY COUNT(*) DESC, MAX("date") DESC LIMIT 10');
+            $stmt->execute(['id' => (int)$row['id'], 'description' => $description]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $match) {
+                if (count($chosen) >= min(3, $limit)) break;
+                $uses = (int)$match['uses'];
+                $add((int)$match['tag_id'], 'Used for this merchant ' . $uses . ($uses === 1 ? ' time' : ' times'));
+            }
+        }
+        if (count($chosen) < $limit) {
+            $stmt = $db->query('SELECT "tag_id", MAX("date") AS "latest" FROM "transactions" '
+                . 'WHERE "tag_id" IS NOT NULL AND "transfer_id" IS NULL GROUP BY "tag_id" ORDER BY MAX("date") DESC, "tag_id" DESC LIMIT 20');
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $recent) {
+                if (count($chosen) >= $limit) break;
+                $add((int)$recent['tag_id'], 'Recently used');
+            }
+        }
+        return array_values($chosen);
+    }
+
+    /**
+     * Untagged, non-transfer entries for the phone review flow, newest first.
+     * The count matches the Overview's untagged figure; the ID list is bounded.
+     */
+    public static function reviewQueue(int $limit = 250): array {
+        $db = Database::getConnection();
+        $limit = max(1, min(250, $limit));
+        $count = (int)$db->query('SELECT COUNT(*) FROM "transactions" WHERE "tag_id" IS NULL AND "transfer_id" IS NULL')->fetchColumn();
+        $stmt = $db->prepare('SELECT "id" FROM "transactions" WHERE "tag_id" IS NULL AND "transfer_id" IS NULL ORDER BY "date" DESC, "id" DESC LIMIT :limit');
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return ['total' => $count, 'ids' => array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN))];
     }
 
     public static function save(int $id, int $tagId, string $revision, ?int $previewCategory, ?int $previewSegment): array {

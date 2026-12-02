@@ -15,12 +15,12 @@
 
     const $=id=>document.getElementById(id);
     const main=$('phone-main');
-    const state={view:'overview',overview:null,accounts:null,overviewSequence:0,scroll:{overview:0,month:0,search:0},search:{params:new URLSearchParams(),page:1,data:null,key:null,sequence:0,controller:null},month:{filter:'all',page:1,data:null,base:null,key:null,sequence:0,controller:null},detailId:null};
+    const state={view:'overview',overview:null,accounts:null,overviewSequence:0,scroll:{overview:0,month:0,search:0},search:{params:new URLSearchParams(),page:1,data:null,key:null,sequence:0,controller:null},month:{filter:'all',page:1,month:null,data:null,base:null,baseMonth:null,key:null,sequence:0,controller:null},detailId:null,review:null};
     let booted=false,searchTimer,detailSequence=0,accountsPromise=null,detailOpener=null,filterOpener=null,detailRow=null,detailDirty=false,detailSaving=false,tagSequence=0,tagTimer;
     let monthChart=null,monthChartsReady=null;
     const help={
-        overview:'Your account position is the combined bank and credit-card balance, excluding closed accounts. Balances retain their bank-reported dates; loading this screen does not update those balances. Recorded pensions and mortgage debt are separate saved-plan values, not live valuations or a complete net-worth estimate. This month always means the current calendar month. Tap an account, a spending category or a transaction to see its activity.',
-        month:'This is the current calendar month, including dates with no activity. Income, spending and net movement exclude transfers and ignored entries. The activity list includes transfers and labels them; ignored entries are hidden. The three headline values and compact spending chart cover the whole month even when you select a list filter. Tap a category for its transactions; expand Other for smaller categories. Fifty transactions load per page; totals cover all matching rows. Tap a row for the original statement detail.',
+        overview:'Your account position is the combined bank and credit-card balance, excluding closed accounts. Balances retain their bank-reported dates; loading this screen does not update those balances. Recorded pensions and mortgage debt are separate saved-plan values, not live valuations or a complete net-worth estimate. This month always means the current calendar month. Tap an account, a spending category or a transaction to see its activity. When transactions need a tag, Review steps through them one at a time; pull down at the top of any view to refresh.',
+        month:'This shows one calendar month, including dates with no activity: the current month unless you step back with the arrows. Income, spending and net movement exclude transfers and ignored entries. The activity list includes transfers and labels them; ignored entries are hidden. The three headline values and compact spending chart cover the whole month even when you select a list filter. Tap a category for its transactions; expand Other for smaller categories. Fifty transactions load per page; totals cover all matching rows. Tap a row for the original statement detail.',
         search:'Search merchants, notes, categories, tags, groups or signed amounts. Results cover your complete history, with fifty rows per page. Use Filters for dates, accounts, direction and amount limits. The matching total adds every included signed row, including transfers or ignored entries when selected. Linked evidence filters remain active until Reset all filters. Tap a transaction to choose an existing tag and save its linked category and segment. Classification changes only that entry; use the full website to manage tags or rules.'
     };
     function el(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
@@ -39,7 +39,7 @@
     function routeUrl(view,params=state.search.params,page=state.search.page,transaction=null){
         const url=new URL('phone.html',location.href);url.searchParams.set('view',view);
         if(view==='search'){readFilters(params).forEach((value,key)=>url.searchParams.set(key,value));if(page>1)url.searchParams.set('page',page);}
-        if(view==='month'){if(state.month.filter!=='all')url.searchParams.set('activity',state.month.filter);if(state.month.page>1)url.searchParams.set('page',state.month.page);}
+        if(view==='month'){if(state.month.month)url.searchParams.set('month',state.month.month);if(state.month.filter!=='all')url.searchParams.set('activity',state.month.filter);if(state.month.page>1)url.searchParams.set('page',state.month.page);}
         if(transaction)url.searchParams.set('transaction',transaction);return url;
     }
     function navigate(view,params=state.search.params,page=state.search.page,replace=false){
@@ -61,7 +61,7 @@
         if(state.view==='overview'){
             if(state.overview)renderOverview();else loadOverview();
         }else if(state.view==='month'){
-            state.month.filter=['all','spending','income','transfers'].includes(params.get('activity'))?params.get('activity'):'all';state.month.page=Math.max(1,Math.min(100000,Number(params.get('page'))||1));loadMonth();
+            const requestedMonth=params.get('month')||'';state.month.month=/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)?requestedMonth:null;state.month.filter=['all','spending','income','transfers'].includes(params.get('activity'))?params.get('activity'):'all';state.month.page=Math.max(1,Math.min(100000,Number(params.get('page'))||1));loadMonth();
         }else{
             state.search.params=readFilters(params);state.search.page=Math.max(1,Math.min(100000,Number(params.get('page'))||1));
             $('phone-query').value=state.search.params.get('value')||'';renderScope();loadSearch();
@@ -75,10 +75,10 @@
         else {state.month.page=page;navigate('month');}
         main.scrollTop=0;
     }
-    function renderMetrics(summary){
+    function renderMetrics(summary,currentMonth=false){
         const root=el('div','phone-metrics');
         [['Money in',summary.income,'income'],['Money out',summary.spending,'spending'],['Net movement',summary.cashflow,'all']].forEach(([label,value,filter])=>{
-            const item=button('',()=>{state.month.filter=filter;state.month.page=1;navigate('month');},'phone-metric',`View this month: ${label.toLowerCase()} ${filter==='all'?signed(value):money.format(Number(value)||0)}`);
+            const item=button('',()=>{if(currentMonth)state.month.month=null;state.month.filter=filter;state.month.page=1;navigate('month');},'phone-metric',`View this month: ${label.toLowerCase()} ${filter==='all'?signed(value):money.format(Number(value)||0)}`);
             item.append(el('span','',label),el('strong',filter==='income'?'phone-income':'',filter==='all'?signed(value):money.format(Number(value)||0)));root.append(item);
         });return root;
     }
@@ -107,10 +107,29 @@
         const balance=el('section','phone-balance');balance.append(el('p','phone-balance-label','Account position'),el('strong','phone-balance-value',money.format(data.headline.balance)));
         const totals=el('div','phone-account-totals');
         [['Bank accounts',data.account_totals.bank],['Credit cards',data.account_totals.cards]].forEach(([label,value])=>{const item=el('span','',label);item.append(el('strong','',money.format(value)));totals.append(item);});balance.append(totals);host.append(balance);
-        const month=section(data.period.label,button('Activity',()=>navigate('month')));month.append(renderMetrics(data.metrics));host.append(month);
-        const plans=el('div','phone-recorded-plans');
-        const pension=el('div','');pension.append(el('span','phone-caption','Recorded pensions'),el('strong','',data.pensions?.configured?money.format(data.pensions.total):'Not recorded'),el('small','',data.pensions?.valued_from?'Valuations from '+dateLabel(data.pensions.valued_from,{day:'numeric',month:'short',year:'numeric'}):'Saved plan · separate from accounts'));
-        const mortgage=el('div','');mortgage.append(el('span','phone-caption','Mortgage balance'),el('strong','',data.mortgage?.configured?money.format(data.mortgage.balance):'Not recorded'),el('small','',data.mortgage?.balance_date?'Saved balance · '+dateLabel(data.mortgage.balance_date,{day:'numeric',month:'short',year:'numeric'}):'Saved plan · separate debt'));plans.append(pension,mortgage);host.append(plans);
+        const untagged=Number(data.untagged)||0;
+        if(untagged>0){
+            // Classification is the phone's editing task, so surface the backlog.
+            const card=el('section','phone-review-card');const copy=el('div','');
+            copy.append(el('strong','',integer.format(untagged)+(untagged===1?' transaction needs a tag':' transactions need a tag')),el('span','phone-caption','Choose a tag for each one, or skip it for now.'));
+            card.append(copy,button('Review',event=>{detailOpener=event.currentTarget;startReview();},'phone-primary-button','Review transactions that need a tag'));host.append(card);
+        }
+        const month=section(data.period.label,button('Activity',()=>{state.month.month=null;navigate('month');}));month.append(renderMetrics(data.metrics,true));
+        const budget=data.budget||{};
+        if(Number(budget.count)>0){
+            const remaining=Number(budget.remaining)||0,wrap=el('div','phone-accounts phone-budget');
+            const row=button('',()=>openDesktop('budgets.html'),'phone-row','Open budgets on the full website');
+            const detail=[`of ${money.format(budget.total)} planned`,budget.over_count?integer.format(budget.over_count)+' over':'none over'];if(budget.watch_count)detail.push(integer.format(budget.watch_count)+' close to limit');
+            row.append(el('span','phone-row-main','Budgets'),el('strong','phone-row-amount'+(remaining<0?' phone-over':''),remaining<0?money.format(-remaining)+' over':money.format(remaining)+' left'),el('span','phone-row-meta',detail.join(' · ')));
+            wrap.append(row);month.append(wrap);
+        }
+        host.append(month);
+        // Saved plans appear only once recorded; otherwise one quiet link replaces two empty tiles.
+        const plans=el('div','phone-recorded-plans'),planTiles=[];
+        if(data.pensions?.configured){const pension=el('div','');pension.append(el('span','phone-caption','Recorded pensions'),el('strong','',money.format(data.pensions.total)),el('small','',data.pensions.valued_from?'Valuations from '+dateLabel(data.pensions.valued_from,{day:'numeric',month:'short',year:'numeric'}):'Saved plan · separate from accounts'));planTiles.push(pension);}
+        if(data.mortgage?.configured){const mortgage=el('div','');mortgage.append(el('span','phone-caption','Mortgage balance'),el('strong','',money.format(data.mortgage.balance)),el('small','',data.mortgage.balance_date?'Saved balance · '+dateLabel(data.mortgage.balance_date,{day:'numeric',month:'short',year:'numeric'}):'Saved plan · separate debt'));planTiles.push(mortgage);}
+        if(planTiles.length){plans.append(...planTiles);host.append(plans);}
+        else host.append(button('Add a pension or mortgage plan on the full website',()=>openDesktop('planning.html'),'phone-text-button phone-plans-link'));
         const accounts=section('Accounts');const list=el('div','phone-accounts');
         (data.accounts||[]).filter(account=>!Number(account.closed)).sort((a,b)=>Number(b.balance)-Number(a.balance)).forEach(account=>{
             const row=button('',()=>navigate('search',new URLSearchParams({account_id:account.id,label:account.name,ignored_scope:'include'}),1),'phone-row',`View transactions for ${account.name}`);
@@ -124,7 +143,7 @@
         const recent=section('Recent transactions',button('Search all',()=>navigate('search')));recent.append(ledger(data.recent||[]));host.append(recent);
         host.append(note('Loaded '+new Date(data.period.generated_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' · Bank balances retain their reported dates. Transfers and ignored entries are excluded from income and spending.'));
     }
-    function monthParams(filter,page){const params=new URLSearchParams({all:'1',calendar_month:'1',page:String(page),ignored_scope:'exclude',transfer_scope:'include'});if(filter==='all')params.set('include_categories','1');if(filter==='transfers')params.set('transfer_scope','only');else if(filter!=='all'){params.set('direction',filter);params.set('transfer_scope','exclude');}return params;}
+    function monthParams(filter,page,month=null){const params=new URLSearchParams({all:'1',calendar_month:'1',page:String(page),ignored_scope:'exclude',transfer_scope:'include'});if(month)params.set('month',month);if(filter==='all')params.set('include_categories','1');if(filter==='transfers')params.set('transfer_scope','only');else if(filter!=='all'){params.set('direction',filter);params.set('transfer_scope','exclude');}return params;}
     function renderMonthSpending(base){
         const root=el('section','phone-spending');root.setAttribute('aria-label','Spending by category for the full month');
         root.append(el('h2','','Where the money went'));
@@ -171,31 +190,46 @@
         return root;
     }
     async function loadMonth(force=false){
-        const month=state.month,key=month.filter+':'+month.page;const host=$('phone-month');
+        const month=state.month,monthKey=month.month||'',key=monthKey+':'+month.filter+':'+month.page;const host=$('phone-month');
         const sequence=++month.sequence;month.controller?.abort();
         if(month.key===key&&month.data&&!force){renderMonth();return;}
         month.controller=new AbortController();
         if(!month.data)loading(host);else renderMonth(true);
         try {
-            const rowsPromise=request('search_transactions.php?'+monthParams(month.filter,month.page),month.controller.signal);
-            const basePromise=month.base&&!force?Promise.resolve(month.base):(month.filter==='all'?rowsPromise:request('search_transactions.php?'+monthParams('all',1),month.controller.signal));
+            // Headline figures are reused only within the same calendar month.
+            const reuseBase=month.base&&!force&&month.baseMonth===monthKey;
+            const rowsPromise=request('search_transactions.php?'+monthParams(month.filter,month.page,month.month),month.controller.signal);
+            const basePromise=reuseBase?Promise.resolve(month.base):(month.filter==='all'?rowsPromise:request('search_transactions.php?'+monthParams('all',1,month.month),month.controller.signal));
             const [data,base]=await Promise.all([rowsPromise,basePromise]);if(sequence!==month.sequence)return;
             // A calendar rollover invalidates the previous month's headline totals.
             if(base.period?.start!==data.period?.start){month.base=null;return loadMonth(true);}
-            month.data=data;month.base=base;month.key=key;month.page=data.pagination.page;renderMonth();
-        }catch(failure){if(failure.name!=='AbortError'&&sequence===month.sequence){host.setAttribute('aria-busy','false');if(month.key!==key)month.data=null;renderMonth(false);error('month',failure.message);}}
+            month.data=data;month.base=base;month.baseMonth=monthKey;month.key=key;month.page=data.pagination.page;renderMonth();
+        }catch(failure){if(failure.name!=='AbortError'&&sequence===month.sequence){host.setAttribute('aria-busy','false');if(month.key!==key)month.data=null;if(month.baseMonth!==monthKey)month.base=null;renderMonth(false);error('month',failure.message);}}
     }
     function renderMonth(pending=false){
         const {data,base,filter}=state.month;const host=$('phone-month');
         if(monthChart){monthChart.destroy();monthChart=null;}
         if(!base){host.replaceChildren(note('Month activity is unavailable.'));return;}
         host.replaceChildren();host.setAttribute('aria-busy',String(pending));
-        host.append(el('p','phone-caption',(data||base).period?.label||'Current calendar month'),renderMetrics(base.summary));
+        const period=base.period||{};
+        $('phone-title').textContent=period.is_current===false?'Month':'This month';
+        const nav=el('div','phone-month-nav');
+        const previous=button('',()=>stepMonth(-1),'phone-icon-button','Previous month');previous.append(glyph('fa-chevron-left'));previous.disabled=!period.month||period.month<=period.first_month;
+        const next=button('',()=>stepMonth(1),'phone-icon-button','Next month');next.append(glyph('fa-chevron-right'));next.disabled=!period.month||period.is_current!==false;
+        const label=el('h2','phone-month-label',period.label||'Current calendar month');label.setAttribute('aria-live','polite');
+        nav.append(previous,label,next);host.append(nav,renderMetrics(base.summary));
         host.append(renderMonthSpending(base));
         const segments=el('div','phone-segments');segments.setAttribute('aria-label','Filter month activity');
         [['all','All'],['spending','Money out'],['income','Money in'],['transfers','Transfers']].forEach(([value,label])=>{const item=button(label,()=>{state.month.filter=value;state.month.page=1;navigate('month');},'');item.setAttribute('aria-pressed',String(filter===value));segments.append(item);});host.append(segments);
         const info=el('div','phone-result-summary');info.setAttribute('role','status');info.append(el('span','',pending?'Updating activity…':data?integer.format(data.pagination.total)+(data.pagination.total===1?' transaction':' transactions'):'Activity unavailable'),el('small','','Headline values cover the full month · ignored entries hidden'));host.append(info);
         if(!pending&&data)host.append(ledger(data.results),pagination(data.pagination,'month'));
+    }
+    function stepMonth(delta){
+        const period=state.month.base?.period;if(!period?.month)return;
+        const [year,monthNumber]=period.month.split('-').map(Number);const date=new Date(year,monthNumber-1+delta,1);
+        const value=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
+        if(value<period.first_month||value>period.current_month)return;
+        state.month.month=value===period.current_month?null:value;state.month.page=1;navigate('month');main.scrollTop=0;
     }
     function renderScope(){
         const params=state.search.params,parts=[];
@@ -230,6 +264,7 @@
         if(data.evidence){const evidence=el('div','phone-pagination');evidence.append(el('span','',`Import batch ${data.evidence.page} of ${data.evidence.pages}`));[['Previous batch',data.evidence.page-1],['Next batch',data.evidence.page+1]].forEach(([label,page])=>{if(page<1||page>data.evidence.pages)return;evidence.append(button(label,()=>{const params=new URLSearchParams(state.search.params);params.set('evidence_page',page);navigate('search',params,1);},'phone-quiet-button'));});host.append(evidence);}
     }
     function pagination(page,view){
+        if(Number(page.pages)<=1)return document.createDocumentFragment();
         const root=el('nav','phone-pagination');root.setAttribute('aria-label',view==='month'?'Month activity pages':'Search result pages');
         const previous=button('Previous',()=>updateLocationPage(view,page.page-1),'phone-quiet-button');previous.disabled=page.page<=1;
         const next=button('Next',()=>updateLocationPage(view,page.page+1),'phone-quiet-button');next.disabled=page.page>=page.pages;
@@ -263,14 +298,18 @@
         try {
             const row=await request('phone_transaction.php?id='+encodeURIComponent(id));if(sequence!==detailSequence)return;detailRow=row;detailDirty=false;
             host.replaceChildren(head);head.querySelector('h2').id='phone-detail-title';head.querySelector('h2').textContent=row.description||'Transaction';
+            if(reviewStep(id)){
+                const review=state.review,bar=el('div','phone-review-bar');
+                bar.append(el('span','',`Needs a tag · ${review.index+1} of ${review.ids.length}`),button('Skip',()=>{if(discardDetail())advanceReview();},'phone-quiet-button','Skip this transaction'));host.append(bar);
+            }
             host.append(el('strong','phone-detail-amount'+(Number(row.amount)>0?' phone-income':''),signed(row.amount)),el('p','phone-detail-date',dateLabel(row.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})));
-            const fields=el('dl','phone-detail-fields');[['Account',row.account_name],['Memo',row.memo||'No memo'],['Tag',row.tag_name],['Category',row.category_name],['Segment',row.segment_name],['Group',row.group_name],['Status',isTransfer(row)?'Transfer · excluded from income and spending':String(row.tag_name).toLowerCase()==='ignore'?'Ignored · excluded from income and spending':'Included in income and spending'],['Reference','#'+row.id]].forEach(([label,value])=>detailField(fields,label,value));if(row.can_classify)host.append(classificationForm(row));else host.append(note('Transfers, ignored entries and system classifications are protected.'));const details=el('details','phone-statement-details');details.append(el('summary','','Statement details'),fields);host.append(details,button('Done',closeDetail,'phone-quiet-button'));
+            const fields=el('dl','phone-detail-fields');[['Account',row.account_name],['Memo',row.memo||'No memo'],['Tag',row.tag_name],['Category',row.category_name],['Segment',row.segment_name],['Group',row.group_name],['Status',isTransfer(row)?'Transfer · excluded from income and spending':String(row.tag_name).toLowerCase()==='ignore'?'Ignored · excluded from income and spending':'Included in income and spending'],['Reference','#'+row.id]].forEach(([label,value])=>detailField(fields,label,value));if(row.can_classify)host.append(classificationForm(row));else host.append(note('Transfers, ignored entries and system classifications are protected.'));const details=el('details','phone-statement-details');details.append(el('summary','','Statement details'),fields);host.append(details);
         }catch(failure){if(sequence!==detailSequence)return;host.replaceChildren(head,note(failure.message),button('Try again',()=>openDetail(id,false),'phone-quiet-button'));}
     }
     function classificationForm(row){
         const form=el('form','phone-classification');form.id='phone-classification';form.dataset.preserveEdits='';
         const group=el('fieldset','');const label=el('label','','Classify this transaction');label.htmlFor='phone-tag-query';
-        const input=el('input','');input.id='phone-tag-query';input.type='search';input.placeholder='Find an existing tag';input.autocomplete='off';
+        const input=el('input','');input.id='phone-tag-query';input.type='search';input.placeholder=row.suggestions?.length?'Or find another tag':'Find an existing tag';input.autocomplete='off';
         input.setAttribute('aria-describedby','phone-tag-preview');
         const chosen=el('input','');chosen.type='hidden';chosen.id='phone-tag-id';chosen.value=row.tag_id||'';
         const results=el('div','phone-tag-results');results.setAttribute('aria-label','Matching tags');
@@ -279,22 +318,31 @@
         const status=el('p','phone-note');status.id='phone-classification-status';status.setAttribute('role','status');
         const save=el('button','phone-primary-button','Save classification');save.type='submit';save.disabled=true;save.setAttribute('aria-label','Save classification');
         let selection=null;
+        const suggestions=el('div','phone-tag-suggestions');
+        const choose=tag=>{
+            selection=tag;chosen.value=tag.id;input.value=tag.name;detailDirty=true;++tagSequence;results.replaceChildren();
+            preview.textContent=tag.name+' → '+(tag.category_name||'No category')+' → '+(tag.segment_name||'No segment');save.disabled=false;status.textContent='Ready to save.';
+            suggestions.querySelectorAll('button').forEach(chip=>chip.setAttribute('aria-pressed',String(chip.dataset.tagId===String(tag.id))));
+        };
+        if(row.suggestions?.length){
+            // One-tap choices from this merchant's history and recent tags; saving still needs Save.
+            suggestions.setAttribute('role','group');suggestions.setAttribute('aria-label','Suggested tags');
+            row.suggestions.forEach(tag=>{const chip=button('',()=>choose(tag),'phone-tag-chip',`Choose ${tag.name}: ${tag.reason}`);chip.dataset.tagId=tag.id;chip.setAttribute('aria-pressed','false');chip.append(el('strong','',tag.name),el('span','',tag.reason));suggestions.append(chip);});
+        }
         input.addEventListener('input',()=>{
+            suggestions.querySelectorAll('button').forEach(chip=>chip.setAttribute('aria-pressed','false'));
             detailDirty=true;selection=null;save.disabled=true;chosen.value='';status.textContent='Choose a matching tag to preview its classification.';clearTimeout(tagTimer);const sequence=++tagSequence;
             results.replaceChildren(note('Searching tags…'));
             tagTimer=setTimeout(async()=>{
                 try{const data=await request('tags.php?options=1&classification=1&phone=1&limit=20&q='+encodeURIComponent(input.value.trim()));
                     if(sequence!==tagSequence||!form.isConnected)return;results.replaceChildren();
-                    data.tags.forEach(tag=>{const item=button('',()=>{
-                        selection=tag;chosen.value=tag.id;input.value=tag.name;detailDirty=true;++tagSequence;results.replaceChildren();
-                        preview.textContent=tag.name+' → '+(tag.category_name||'No category')+' → '+(tag.segment_name||'No segment');save.disabled=false;status.textContent='Ready to save.';
-                    },'phone-tag-option','Choose '+tag.name);item.append(el('strong','',tag.name),el('span','',[(tag.category_name||'No category'),(tag.segment_name||'No segment')].join(' · ')));results.append(item);});
+                    data.tags.forEach(tag=>{const item=button('',()=>choose(tag),'phone-tag-option','Choose '+tag.name);item.append(el('strong','',tag.name),el('span','',[(tag.category_name||'No category'),(tag.segment_name||'No segment')].join(' · ')));results.append(item);});
                     if(!data.tags.length)results.append(note('No matching tags. Try another name.'));
                     else if(data.has_more)results.append(note('Type more to narrow these matches.'));
                 }catch(error){if(sequence===tagSequence&&form.isConnected)results.replaceChildren(note(error.message));}
             },250);
         });
-        group.append(preview,label,input,chosen,results,save);form.append(group,status,note('Applies to this entry only. Existing tag links supply the category and segment; no merchant rule is created.'));
+        group.append(preview,label,suggestions,input,chosen,results,save);form.append(group,status,note('Applies to this entry only. Existing tag links supply the category and segment; no merchant rule is created.'));
         form.addEventListener('submit',async event=>{
             event.preventDefault();if(!selection||detailSaving)return;
             detailSaving=true;group.disabled=true;status.textContent='Saving…';
@@ -304,12 +352,29 @@
                 const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Classification could not be saved. Your selection has been kept.');
                 detailDirty=false;window.AppWeb?.markSaved(form,captured);detailRow=data;
                 state.overview=null;state.search.key=null;state.month.key=null;state.month.base=null;
-                detailSaving=false;await openDetail(row.id,false);
+                detailSaving=false;
+                if(reviewStep(row.id)){advanceReview();return;}
+                await openDetail(row.id,false);
                 const saved=$('phone-classification-status');if(saved)saved.textContent='Classification saved.';
                 if(state.view==='month')loadMonth(true);else if(state.view==='search')loadSearch(true);else loadOverview(true);
             }catch(error){status.textContent=error.message+' Save again when you are ready.';}
             finally{detailSaving=false;group.disabled=false;}
         });return form;
+    }
+    async function startReview(){
+        try{
+            const queue=await request('phone_transaction.php?review=1');
+            if(!queue.ids?.length){state.overview=null;loadOverview(true);return;}
+            state.review={ids:queue.ids,index:0};openDetail(queue.ids[0]);
+        }catch(failure){error(state.view,failure.message);}
+    }
+    function reviewStep(id){return Boolean(state.review)&&String(state.review.ids[state.review.index])===String(id);}
+    function advanceReview(){
+        const review=state.review;if(!review)return;review.index++;
+        if(review.index>=review.ids.length){detailDirty=false;closeDetail();return;}
+        // Step within the same sheet; the history entry keeps pointing at the open transaction.
+        const nextId=review.ids[review.index],url=new URL(location.href);url.searchParams.set('transaction',nextId);history.replaceState(history.state,'',url.href);
+        openDetail(nextId,false);
     }
     function discardDetail(){
         if(detailSaving)return false;
@@ -319,6 +384,7 @@
     function closeDetail(){
         if(!discardDetail())return;
         ++detailSequence;state.detailId=null;
+        if(state.review){state.review=null;state.overview=null;if(state.view==='overview')loadOverview(true);}
         if(history.state?.phoneDetail){history.back();}else{const url=new URL(location.href);url.searchParams.delete('transaction');history.replaceState({phone:true},'',url.href);}
         $('phone-detail').close();if(detailOpener?.isConnected)detailOpener.focus({preventScroll:true});
     }
@@ -372,5 +438,22 @@
         if(viewport&&viewport.scale===1)document.documentElement.style.setProperty('--phone-keyboard-height',viewport.height+'px');
     };
     keyboardViewport();window.visualViewport?.addEventListener('resize',keyboardViewport);
+    // Pull to refresh: only from the top of a view with no sheet open. It uses the
+    // same refresh as the Options menu, which keeps any unsaved classification.
+    const pull=el('div','phone-pull');pull.setAttribute('aria-hidden','true');pull.append(glyph('fa-arrow-rotate-right'));main.prepend(pull);
+    const PULL_TRIGGER=72;let pullStart=null,pullDistance=0;
+    const resetPull=()=>{pullStart=null;pullDistance=0;pull.style.removeProperty('--phone-pull');pull.classList.remove('is-ready');};
+    main.addEventListener('touchstart',event=>{
+        if(main.scrollTop>0||event.touches.length!==1||document.querySelector('dialog[open]'))return;
+        pullStart=event.touches[0].clientY;pullDistance=0;
+    },{passive:true});
+    main.addEventListener('touchmove',event=>{
+        if(pullStart===null)return;
+        if(main.scrollTop>0){resetPull();return;}
+        pullDistance=Math.max(0,(event.touches[0].clientY-pullStart)/2);
+        pull.style.setProperty('--phone-pull',Math.min(pullDistance,PULL_TRIGGER+16)+'px');pull.classList.toggle('is-ready',pullDistance>=PULL_TRIGGER);
+    },{passive:true});
+    main.addEventListener('touchend',()=>{const ready=pullDistance>=PULL_TRIGGER;resetPull();if(ready)refresh();},{passive:true});
+    main.addEventListener('touchcancel',resetPull,{passive:true});
     boot();
 })();
