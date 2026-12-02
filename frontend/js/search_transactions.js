@@ -87,19 +87,21 @@
         grid.replaceChildren();
         resultTableHasComparison=hasComparison;
         resultTable = tailwindTabulator(grid, {
-            data:rows, initialSort:[{column:'date',dir:'desc'}], layout:'fitDataStretch', responsiveLayout:'collapse', placeholder:'No matching transactions',
+            // Columns share the panel width; Amount sits beside Description so the
+            // value stays visible even when narrower panels need sideways scrolling.
+            data:rows, initialSort:[{column:'date',dir:'desc'}], layout:'fitColumns', responsiveLayout:'collapse', placeholder:'No matching transactions',
             columns:[
                 ...(hasComparison?[{ title:'Period', field:'_evidence_period', width:105, responsive:1 }]:[]),
                 // API dates are YYYY-MM-DD, whose string order is chronological (no Luxon dependency).
-                { title:'Date', field:'date', width:112, sorter:'string' },
+                { title:'Date', field:'date', width:104, sorter:'string' },
                 { title:'Account', field:'account_name', minWidth:130, responsive:3 },
-                { title:'Description', field:'description', minWidth:190, formatter:function(cell){ const row=cell.getRow().getData(); const link=document.createElement('a'); link.href=window.TransactionNavigation.detailUrl(row.id); link.textContent=cell.getValue() || 'Untitled'; return link; } },
-                { title:'Memo', field:'memo', minWidth:150, responsive:2 },
-                { title:'Category', field:'category_name', formatter:badgeFormatter('bg-green-200 text-green-800'), responsive:1 },
-                { title:'Tag', field:'tag_name', formatter:badgeFormatter('bg-indigo-200 text-indigo-800'), responsive:2 },
-                { title:'Group', field:'group_name', formatter:badgeFormatter('bg-purple-200 text-purple-800'), responsive:3 },
-                { title:'Segment', field:'segment_name', formatter:badgeFormatter('bg-yellow-200 text-yellow-800'), responsive:3 },
-                { title:'Amount', field:'amount', formatter:'money', formatterParams:{symbol:'£',precision:2}, hozAlign:'right', sorter:'number', width:120 }
+                { title:'Description', field:'description', minWidth:160, widthGrow:3, formatter:function(cell){ const row=cell.getRow().getData(); const link=document.createElement('a'); link.href=window.TransactionNavigation.detailUrl(row.id); link.textContent=cell.getValue() || 'Untitled'; return link; } },
+                { title:'Amount', field:'amount', formatter:'money', formatterParams:{symbol:'£',precision:2}, hozAlign:'right', sorter:'number', width:110 },
+                { title:'Category', field:'category_name', minWidth:140, widthGrow:2, formatter:badgeFormatter('bg-green-200 text-green-800'), responsive:1 },
+                { title:'Tag', field:'tag_name', minWidth:100, formatter:badgeFormatter('bg-indigo-200 text-indigo-800'), responsive:2 },
+                { title:'Segment', field:'segment_name', minWidth:130, formatter:badgeFormatter('bg-yellow-200 text-yellow-800'), responsive:3 },
+                { title:'Group', field:'group_name', minWidth:90, formatter:badgeFormatter('bg-purple-200 text-purple-800'), responsive:3 },
+                { title:'Memo', field:'memo', minWidth:90, responsive:2 }
             ]
         });
         resultTable.on('tableBuilt',()=>{

@@ -37,7 +37,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const sidebarLink = document.createElement('link');
     sidebarLink.id = 'sidebar-css';
     sidebarLink.rel = 'stylesheet';
-    sidebarLink.href = resolveFrontendAsset('sidebar.css?v=20261020-workspace-polish');
+    sidebarLink.href = resolveFrontendAsset('sidebar.css?v=20261202-short-screens');
     document.head.appendChild(sidebarLink);
   }
 
@@ -54,7 +54,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const preferencesLink = document.createElement('link');
     preferencesLink.id = 'interface-preferences-css';
     preferencesLink.rel = 'stylesheet';
-    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261019-accent-hierarchy');
+    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261202-header-help');
     document.head.appendChild(preferencesLink);
   }
 
@@ -444,6 +444,32 @@ const attachSidebarSearchHandler = (root = document) => {
           list.style.maxHeight = expanded ? `${list.scrollHeight}px` : '0px';
         };
 
+        // On short screens the menu scrolls inside the sidebar. Fade its lower
+        // edge while more items sit below the fold, and bring a newly opened
+        // section fully into view so its last links are not hidden.
+        const nav = menu.querySelector('.site-menu-nav');
+        const updateNavOverflow = () => {
+          if (!nav) return;
+          nav.classList.toggle('has-more-below', nav.scrollTop + nav.clientHeight < nav.scrollHeight - 4);
+        };
+        const revealSection = section => {
+          if (!nav) return;
+          const navBox = nav.getBoundingClientRect();
+          const sectionBox = section.getBoundingClientRect();
+          const hiddenBelow = sectionBox.bottom - navBox.bottom;
+          if (hiddenBelow <= 0) return;
+          // Never scroll the section's own heading out of view.
+          const offset = Math.min(hiddenBelow + 8, sectionBox.top - navBox.top);
+          const reduced = document.body.classList.contains('ui-motion-reduced')
+            || matchMedia('(prefers-reduced-motion: reduce)').matches;
+          nav.scrollBy({ top: offset, behavior: reduced ? 'auto' : 'smooth' });
+        };
+        if (nav) {
+          nav.addEventListener('scroll', updateNavOverflow, { passive: true });
+          nav.addEventListener('transitionend', updateNavOverflow);
+          window.addEventListener('resize', updateNavOverflow);
+        }
+
         // Turn the legacy headings into accessible disclosure controls.
         menu.querySelectorAll('.group').forEach(section => {
           section.classList.add('site-menu-group');
@@ -469,6 +495,9 @@ const attachSidebarSearchHandler = (root = document) => {
                 });
               }
               setSectionExpanded(section, shouldExpand);
+              // Wait for the max-height transition before measuring.
+              if (shouldExpand) setTimeout(() => { revealSection(section); updateNavOverflow(); }, 240);
+              else setTimeout(updateNavOverflow, 240);
             });
           }
         });
@@ -523,6 +552,11 @@ const attachSidebarSearchHandler = (root = document) => {
           }
           const activeSection = link.closest('.site-menu-group');
           if (activeSection) setSectionExpanded(activeSection, true);
+          // Keep the current page's link visible in a scrolled menu.
+          if (nav && link.getBoundingClientRect().bottom > nav.getBoundingClientRect().bottom) {
+            nav.scrollTop += link.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom + 8;
+          }
+          setTimeout(updateNavOverflow, 240);
           const section = activeSection?.querySelector('.site-menu-group-toggle span')?.textContent?.trim();
           const page = link.textContent.trim();
           const main = document.querySelector('main.ops-main');

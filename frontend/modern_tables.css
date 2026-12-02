@@ -161,6 +161,8 @@
 .modern-table.tabulator .tabulator-cell>a:not(:has(.modern-table-pill)) { color:#4338ca; font-weight:800; text-decoration:none; }
 .modern-table.tabulator .tabulator-cell>a:not(:has(.modern-table-pill)):hover { text-decoration:underline; }
 
+/* Let linked pills shrink inside narrow cells so long names end in an ellipsis. */
+.modern-table.tabulator .tabulator-cell>a:has(.modern-table-pill) { min-width:0; max-width:100%; }
 .modern-table-pill-list { display:flex; flex-wrap:wrap; gap:.32rem; }
 .modern-table-pill {
     display:inline-flex!important;

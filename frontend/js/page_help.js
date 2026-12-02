@@ -92,14 +92,43 @@ const init = () => {
 
   btn.addEventListener('click', () => overlay.classList.remove('hidden'));
 
+  const floatingClass = btn.className;
+  // Pages with the shared page header show help among its actions, so the
+  // button never covers table rows or controls. Other pages keep the
+  // floating button.
+  const pageHeader = () => document.querySelector('main > header.page-header');
+  const mountInHeader = header => {
+    let actions = header.querySelector(':scope > .page-header-actions');
+    if (!actions) {
+      actions = document.createElement('div');
+      actions.className = 'page-header-actions';
+      header.appendChild(actions);
+    }
+    btn.className = 'page-help-button page-help-button--header';
+    btn.innerHTML = '<i class="fas fa-question" aria-hidden="true"></i>';
+    actions.appendChild(btn);
+  };
   const mountButton = () => {
     const phoneLogin = document.body.classList.contains('login-page') && document.documentElement.classList.contains('phone-login');
+    const header = phoneLogin ? null : pageHeader();
+    if (header) {
+      if (!header.contains(btn)) mountInHeader(header);
+      return;
+    }
     const host = phoneLogin ? document.querySelector('.login-panel') : document.body;
+    btn.className = floatingClass;
     btn.textContent = phoneLogin ? 'Help with sign-in' : '?';
     (host || document.body).appendChild(btn);
   };
   mountButton();
   document.addEventListener('login:presentation-change', mountButton);
+  // Headers are rendered after this script runs and are replaced when their
+  // breadcrumb updates, so re-attach whenever a main element's children change.
+  const headerObserver = new MutationObserver(() => {
+    const header = pageHeader();
+    if (header && !header.contains(btn)) mountButton();
+  });
+  document.querySelectorAll('main').forEach(main => headerObserver.observe(main, { childList: true }));
   document.body.appendChild(overlay);
 };
 

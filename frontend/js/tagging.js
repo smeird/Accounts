@@ -27,6 +27,10 @@
 
     function number(value) { return Number(value || 0).toLocaleString('en-GB'); }
     function money(value) { return Number(value || 0).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' }); }
+    function shortDate(value) {
+        const date = new Date(`${value}T00:00:00`);
+        return Number.isNaN(date.getTime()) ? (value || '') : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
     function announce(message, tone) { if (window.showMessage) window.showMessage(message, tone || 'success'); }
 
     function activateTab(name, updateHash) {
@@ -165,8 +169,12 @@
         if (!rows.length) host.append(element('p', 'tagging-empty', query ? 'No unmatched wording found.' : 'No unmatched transactions.'));
         rows.forEach(row => {
             const article = element('article', 'tagging-inbox-row');
-            article.append(element('h3', '', row.phrase), element('span', '', row.direction),
-                element('span', '', `${number(row.transaction_count)} entries · ${money(row.total_amount)} · latest ${row.latest_date}`));
+            // Amount first, with the count and latest date as a quiet caption.
+            const count = Number(row.transaction_count || 0);
+            const stats = element('div', 'tagging-inbox-stats');
+            stats.append(element('strong', '', money(row.total_amount)),
+                element('small', '', `${number(count)} ${count === 1 ? 'entry' : 'entries'} · latest ${shortDate(row.latest_date)}`));
+            article.append(element('h3', '', row.phrase), element('span', 'tagging-inbox-direction', row.direction), stats);
             const button = element('button', 'tagging-primary', 'Review entries');
             button.type = 'button';
             button.setAttribute('aria-label', `Review unmatched entries for ${row.phrase}`);

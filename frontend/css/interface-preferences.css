@@ -113,3 +113,28 @@ body.ui-motion-reduced.theme-professional .ops-main .page-header::before {
   body .ops-main .page-primary-accent::before,
   body.theme-professional .ops-main .page-header::before { animation:none; transform:none; }
 }
+
+/* Page help sits among the page-header actions rather than floating over content. */
+.page-help-button--header {
+  display:inline-flex;
+  width:2.25rem;
+  height:2.25rem;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:center;
+  border:1px solid rgba(var(--brand-color-rgb,79,70,229),.28);
+  border-radius:999px;
+  color:var(--brand-color-700,#4338ca);
+  background:rgba(255,255,255,.78);
+  font-size:.8rem;
+  cursor:pointer;
+  transition:background-color 150ms ease,border-color 150ms ease;
+}
+.page-help-button--header:hover { border-color:rgba(var(--brand-color-rgb,79,70,229),.55); background:#fff; }
+.page-help-button--header:focus-visible { outline:3px solid rgba(var(--brand-color-rgb,79,70,229),.3); outline-offset:2px; }
+body.theme-professional .page-help-button--header { border-radius:2px; background:transparent; }
+/* When help is the only action, align it with the title like other header actions. */
+.page-header-actions:has(> .page-help-button--header:only-child) { align-self:flex-start; }
+@media (max-width:767px) {
+  .page-help-button--header { width:44px; height:44px; }
+}

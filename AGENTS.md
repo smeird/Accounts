@@ -42,6 +42,7 @@
 ## Features
 - Flag transactions recognised as transfers and exclude them from income and expense totals.
 - Each page must provide a self-help overlay with a brief description of its purpose.
+- The page-help button sits in the shared page header's actions (`frontend/js/page_help.js` re-attaches it when headers are re-rendered); only pages without a `main > header.page-header` keep the floating button, so it never covers table rows or controls.
 - Automatically tag transactions and suggest budgets using AI.
 - Analyse recurring expenses and break down spending by segments and categories.
 - Support backups, restores, portable OFX/CSV/JSON extracts, and a curated multi-sheet Excel financial workbook.
@@ -138,6 +139,8 @@
 - Paper typography follows an editorial hierarchy: strong document titles, medium section headings, large regular-weight financial figures, quiet captions and lighter supporting text. Honour selected families, accent weights and header sizes; flatten nested metric surfaces and secondary decorative slivers without changing Glass, semantic classification colours, primary accents or mobile touch targets.
 
 - Transaction workspace pages use all available main-panel width rather than a fixed maximum width, retaining their responsive padding and sidebar offset.
+- Find Transactions columns share the panel width (`fitColumns`) and place Amount directly after Description so the value stays visible when narrower panels scroll sideways. Linked classification pills shrink to their cell and end in an ellipsis.
+- On short desktop screens the sidebar footer is tightened, the menu fades at its lower edge while more items sit below the fold, and opening a section scrolls it into view without hiding its heading.
 - Find Transactions sorts the API's ISO `YYYY-MM-DD` dates as strings so chronological sorting does not depend on Luxon or locale-specific date parsing.
 
 - Group Analysis is a read-only Insights view with inclusive optional dates, SQL-aggregated tag spending, separate receipts and net cost, visible untagged entries, and transfer/IGNORE exclusions. Transaction evidence combines a standalone group filter with tag filters; the all-entries link includes excluded ledger rows.
