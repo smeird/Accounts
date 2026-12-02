@@ -11,7 +11,6 @@
   <div class="group">
     <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-3 cursor-pointer">Overview</h3>
     <ul class="space-y-1.5 overflow-hidden max-h-0 transition-all duration-300">
-      <li><a href="index.html"><i class="fas fa-home"></i> Home</a></li>
       <li><a href="instant.html"><i class="fas fa-bolt"></i> Financial Overview</a></li>
       <li><a href="account_dashboard.html"><i class="fas fa-wallet"></i> Accounts &amp; Balances</a></li>
       <li><a href="monthly_statement.html"><i class="fas fa-file-invoice"></i> Monthly Activity</a></li>

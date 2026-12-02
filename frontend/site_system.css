@@ -13,7 +13,7 @@
 .site-system-page .ops-main { width:calc(100% - 16rem); max-width:none; margin-left:16rem; padding:1.35rem; }
 .site-system-page .ops-main>*+* { margin-top:1.15rem; }
 .site-system-page .page-header { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; overflow:hidden; align-items:center; gap:.8rem; padding:.82rem 1.05rem; border:1px solid rgba(255,255,255,.48); border-radius:1.05rem; background:rgba(255,255,255,.68); box-shadow:0 18px 42px -34px rgba(15,23,42,.72); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
-.site-system-page .page-title { color:var(--site-brand-dark); font-size:clamp(1.35rem,2.2vw,1.75rem)!important; font-weight:820; letter-spacing:-.04em; line-height:1.08; }
+.site-system-page .page-title { color:var(--page-title-color,#0f172a); font-size:clamp(1.35rem,2.2vw,1.75rem)!important; font-weight:820; letter-spacing:-.04em; line-height:1.08; }
 .site-system-page .page-breadcrumb { margin-top:.25rem; color:#475569; font-size:.56rem; font-weight:800; letter-spacing:.11em; }
 .site-system-page .page-subtitle { max-width:54rem; margin-top:.28rem; color:#475569; font-size:.7rem; line-height:1.42; }
 .site-system-page .page-header-actions { align-self:center; }

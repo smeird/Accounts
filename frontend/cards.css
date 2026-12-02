@@ -250,3 +250,6 @@ body:not(.theme-professional) :is(.cards,.site-card) :is(.glass-surface,.glass-c
   -webkit-backdrop-filter:none;
   background-color:rgba(255,255,255,.35);
 }
+
+/* Cards hidden by script (for example empty metrics) must not be forced visible. */
+.cards[hidden] { display:none!important; }

@@ -66,11 +66,12 @@
     const breadcrumbEl = createTextElement('div', 'page-breadcrumb', merged.breadcrumb);
     const subtitleEl = createTextElement('p', 'page-subtitle', merged.subtitle);
 
-    if (titleEl) {
-      content.appendChild(titleEl);
-    }
+    // The breadcrumb reads as a quiet location line above the title.
     if (breadcrumbEl) {
       content.appendChild(breadcrumbEl);
+    }
+    if (titleEl) {
+      content.appendChild(titleEl);
     }
     if (subtitleEl) {
       content.appendChild(subtitleEl);

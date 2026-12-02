@@ -138,3 +138,33 @@ body.theme-professional .page-help-button--header { border-radius:2px; backgroun
 @media (max-width:767px) {
   .page-help-button--header { width:44px; height:44px; }
 }
+
+/* Breadcrumb sits above the page title as a quiet location line. */
+main header.page-header .page-breadcrumb { margin:0 0 .3rem; color:#64748b; }
+body.theme-professional main header.page-header .page-breadcrumb { color:var(--paper-muted,#6b6b66); }
+
+/* Glass: depth is reserved for the sidebar and the page's hero. Ordinary
+   static surfaces get a hairline edge and a faint lift instead of a wide glow.
+   Heroes (page-primary-accent / *-hero) and interactive cards keep theirs. */
+body:not(.theme-professional) main :is(
+  .cards, .site-card, .page-header, .instant-card, .account-ledger, .account-chart-panel,
+  .transaction-card, .budget-card, .burn-card, .burn-controls, .trends-card, .trends-controls,
+  .trends-coverage, .trends-metric-card, .tagging-panel, .tagging-metrics > article
+):not(.page-primary-accent):not([class*="-hero"]):not(a):not(button) {
+  box-shadow:0 0 0 1px rgba(148,163,184,.22), 0 1px 2px rgba(15,23,42,.05)!important;
+}
+body:not(.theme-professional) main .cards .transaction-table { box-shadow:none!important; }
+
+/* One Glass hero treatment: the navy financial brief used by Financial Overview. */
+:root {
+  --glass-hero-background:
+    radial-gradient(circle at 82% 12%, rgba(45,212,191,.14), transparent 25%),
+    radial-gradient(circle at 15% 100%, rgba(99,102,241,.22), transparent 32%),
+    linear-gradient(145deg, #0b1220 0%, #121a2f 58%, #101827 100%);
+  --glass-hero-shadow: 0 32px 75px -42px rgba(15,23,42,.9);
+}
+
+/* Headers with actions keep them on the right of the title block, including
+   pages that use the base column-layout header. */
+main > header.page-header:has(> .page-header-actions) { flex-direction:row; align-items:flex-start; justify-content:space-between; gap:1rem; }
+main > header.page-header:has(> .page-header-actions) > :first-child { flex:1 1 auto; min-width:0; }

@@ -1079,3 +1079,61 @@ body.theme-professional .ops-main .instant-metric__icon {
   height:2.75rem!important;
   flex-basis:2.75rem;
 }
+
+/* ---------------------------------------------------------------------------
+   Paper vocabulary: Glass ornament stops here. Counts are quiet text, chips
+   and soft actions are outlined with the Paper control radius, the sidebar
+   has no icon tiles, and major sections are separated by a firm rule.
+   --------------------------------------------------------------------------- */
+body.theme-professional .ops-main :is([class$="-count"],[class*="-count "]):not(input) {
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  color:var(--paper-muted)!important;
+  background:transparent!important;
+  font-weight:400!important;
+}
+body.theme-professional .ops-main :is(.modern-table-fix-link,.statement-fix-link,.burn-controls button,.burn-chip,.tagging-secondary,.transaction-button--secondary,[class*="-filter"]:is(button,a)),
+body.theme-professional .ops-main [class*="-chip"]:not(.burn-segment-dot) {
+  border:1px solid var(--paper-control-border)!important;
+  border-radius:var(--paper-control-radius)!important;
+  color:var(--paper-ink)!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+body.theme-professional .ops-main [class*="-filter"]:is(button,a):is(.is-active,[aria-pressed="true"],[aria-selected="true"]) {
+  border-color:var(--paper-ink)!important;
+  font-weight:600!important;
+}
+body.theme-professional .ops-main :is([class*="-badge"],[class*="-avatar"],[class*="__icon"],.classification-key-swatch) { border-radius:var(--paper-control-radius)!important; }
+
+/* Sidebar: plain icons, and the active page marked by a left rule and weight. */
+body.theme-professional .site-menu .site-menu-link > i,
+body.theme-professional .site-menu .site-menu-link > span > i,
+body.theme-professional .site-menu .site-menu-link.is-active > i,
+body.theme-professional .site-menu .site-menu-link.is-active > span > i {
+  width:1.1rem!important;
+  border-radius:0!important;
+  color:var(--paper-muted)!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+body.theme-professional .site-menu .site-menu-link.is-active {
+  border-left:2px solid var(--brand-color-600,#4f46e5)!important;
+  border-radius:0!important;
+  color:var(--paper-ink)!important;
+  background:transparent!important;
+  font-weight:600!important;
+}
+body.theme-professional .site-menu .site-menu-link.is-active > i { color:var(--paper-ink)!important; }
+body.theme-professional .site-menu-user,
+body.theme-professional .site-menu-user #user-icon { border-radius:0!important; background:transparent!important; }
+
+/* Firmer rule between the top-level sections of a workspace. */
+@media (min-width:768px) {
+  body.theme-professional .ops-main > :is(section,article,.cards,div[class*="-card"],div[class*="-panel"]) + :is(section,article,.cards,div[class*="-card"],div[class*="-panel"]) {
+    border-top:1px solid var(--paper-rule-strong)!important;
+  }
+}
+/* Status words read as coloured text rather than filled pills. */
+body.theme-professional .ops-main .budget-status { padding:0!important; border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important; }

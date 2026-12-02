@@ -127,3 +127,6 @@
 .inbox-entries label, #audit-results label { display:flex; gap:.6rem; align-items:center; padding:.45rem 0; }
 #audit-results { padding:1rem 0; }
 #audit-results details { padding:.5rem 0; }
+
+/* Glass: the tagging brief uses the shared navy hero. */
+body.site-system-page.tagging-page:not(.theme-professional) .tagging-hero { background:var(--glass-hero-background); box-shadow:var(--glass-hero-shadow); }

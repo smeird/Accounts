@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="vendor/tailwind/tailwind.min.css">
 
     <link rel="stylesheet" href="operational_ui.css?v=20261005-full-width">
-    <link rel="stylesheet" href="monthly_statement.css?v=20260815-pill-key">
+    <link rel="stylesheet" href="monthly_statement.css?v=20261202-fewer-pills">
 
     <!-- Font Awesome icons loaded via menu.js -->
 </head>
@@ -85,7 +85,7 @@
                             <h2 id="statement-ledger-title">Monthly activity</h2>
                             <span id="statement-result-count" class="statement-count" aria-live="polite">Loading</span>
                         </div>
-                        <p>Every classification follows the compact colour key below, so gaps remain easy to spot.</p>
+                        <p>Each row shows its segment and tag (hover a tag for its category). Missing classifications are flagged, and groups can be set from any row.</p>
                     </div>
                     <div class="statement-table-tools">
                         <a href="ai_data_fix.html" class="statement-fix-link"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Fix a tagging mistake</span></a>
@@ -119,7 +119,6 @@
                 <div class="classification-key statement-classification-key" aria-label="Classification colour key">
                     <span class="classification-key-title">Key</span>
                     <span class="classification-key-item"><i class="classification-key-swatch classification-key-swatch--segment" aria-hidden="true"></i>Segment</span>
-                    <span class="classification-key-item"><i class="classification-key-swatch classification-key-swatch--category" aria-hidden="true"></i>Category</span>
                     <span class="classification-key-item"><i class="classification-key-swatch classification-key-swatch--tag" aria-hidden="true"></i>Tag</span>
                     <span class="classification-key-item"><i class="classification-key-swatch classification-key-swatch--group" aria-hidden="true"></i>Group</span>
                 </div>
@@ -161,6 +160,6 @@ window.renderPageHeader(pageMain, {
     <script src="js/color_map.js?v=20260814-lazy-charts"></script>
     <script src="js/overlay.js"></script>
     <script src="js/transaction_drilldown.js"></script>
-    <script src="js/monthly_statement.js?v=20260829-recurring-patterns"></script>
+    <script src="js/monthly_statement.js?v=20261202-fewer-pills"></script>
 </body>
 </html>

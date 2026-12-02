@@ -3,6 +3,8 @@
 require_once __DIR__ . '/../Database.php';
 
 class InstantDashboard {
+    /** First day of the month on which spending-pace projections are shown. */
+    private const MIN_PROJECTION_DAY = 7;
     /**
      * Return the latest useful financial snapshot. If the current month has no
      * transactions, the most recent recorded month becomes the reporting period.
@@ -51,6 +53,9 @@ class InstantDashboard {
         $projectedSpending = $periodProgress > 0
             ? $current['spending'] / $periodProgress
             : $current['spending'];
+        // A projection from the first few days of a month swings wildly (day 2
+        // can read as hundreds of percent above last month), so wait for a week.
+        $tooEarlyToProject = $isCurrentMonth && (int)$now->format('j') < self::MIN_PROJECTION_DAY;
 
         $attention = self::buildAttention(
             $current,
@@ -58,7 +63,8 @@ class InstantDashboard {
             $untaggedCount,
             $staleAccounts,
             $projectedSpending,
-            $previous['spending']
+            $previous['spending'],
+            $tooEarlyToProject
         );
 
         return [
@@ -78,7 +84,8 @@ class InstantDashboard {
                 'spending_pace' => self::spendingPace(
                     $projectedSpending,
                     $previous['spending'],
-                    $isCurrentMonth
+                    $isCurrentMonth,
+                    $tooEarlyToProject
                 ),
             ],
             'metrics' => [
@@ -406,7 +413,8 @@ class InstantDashboard {
         int $untaggedCount,
         int $staleAccounts,
         float $projectedSpending,
-        float $previousSpending
+        float $previousSpending,
+        bool $tooEarlyToProject = false
     ): array {
         $items = [];
         $overBudget = (int)($budget['over_count'] ?? 0);
@@ -446,7 +454,7 @@ class InstantDashboard {
                 'detail' => 'Current cash flow is negative by £' . number_format(abs($current['cashflow']), 0),
                 'href' => 'monthly_dashboard.html',
             ];
-        } elseif ($previousSpending > 0 && $projectedSpending > $previousSpending * 1.12) {
+        } elseif (!$tooEarlyToProject && $previousSpending > 0 && $projectedSpending > $previousSpending * 1.12) {
             $items[] = [
                 'type' => 'cashflow',
                 'severity' => 'watch',
@@ -509,7 +517,10 @@ class InstantDashboard {
         return 'neutral';
     }
 
-    private static function spendingPace(float $projected, float $previous, bool $isCurrentMonth): array {
+    private static function spendingPace(float $projected, float $previous, bool $isCurrentMonth, bool $tooEarlyToProject = false): array {
+        if ($tooEarlyToProject) {
+            return ['tone' => 'neutral', 'label' => 'Spending pace appears after the first week of the month'];
+        }
         if ($previous <= 0) {
             return ['tone' => 'neutral', 'label' => 'Not enough history to compare spending pace'];
         }

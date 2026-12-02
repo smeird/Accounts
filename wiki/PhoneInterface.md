@@ -4,7 +4,7 @@ The phone product provides three destinations: **Overview**, **This month**, and
 
 For imports, planning and administration, choose **Options → Full website** and use its six task-led sidebar groups. To return, select **Phone interface** in the desktop sidebar. Ordinary Safari and Home Screen installation use the same server; installation is optional.
 
-The independent neutral light/dark design uses a compact financial brief and dated transaction lists, rather than desktop Glass or Professional layouts. There is no permanent top navigation/back bar. The title scrolls away, and three labelled bottom tabs remain available. Merchant identity and signed amounts lead each row, with account/classification metadata below; full descriptions remain available in transaction details. Standard row text is 14px, supporting metadata 12px, and a **Larger text** option increases both. Inputs retain 16px text, interactive controls retain 44px targets, browser zoom remains available, and safe areas and the software keyboard receive dedicated spacing.
+The independent neutral light/dark design uses a compact financial brief and dated transaction lists, rather than desktop Glass or Paper layouts. There is no permanent top navigation/back bar. The title scrolls away, and three labelled bottom tabs remain available. Merchant identity and signed amounts lead each row, with account/classification metadata below; full descriptions remain available in transaction details. Standard row text is 14px, supporting metadata 12px, and a **Larger text** option increases both. Inputs retain 16px text, interactive controls retain 44px targets, browser zoom remains available, and safe areas and the software keyboard receive dedicated spacing.
 
 ## Sign-in
 
@@ -42,7 +42,7 @@ Import through **Options → Full website → Transactions → Import Transactio
 - Narrow endpoints: `phone_overview.php`, `phone_transaction.php`; scoped saves: `PhoneClassification`.
 - Authentication, install/update lifecycle and original-user session recovery remain owned by `web_app.js`.
 - One main scroller. No financial pages, API data, credentials or drafts are cached or placed in browser storage. The service worker still caches only the public offline screen.
-- Desktop Glass/Professional and tablet layouts remain available; no schema migration is required.
+- Desktop Glass/Paper and tablet layouts remain available; no schema migration is required.
 
 ## Design references
 

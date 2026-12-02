@@ -46,7 +46,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const themeLink = document.createElement('link');
     themeLink.id = 'theme-professional-css';
     themeLink.rel = 'stylesheet';
-    themeLink.href = resolveFrontendAsset('css/theme-professional.css?v=20261020-workspace-polish');
+    themeLink.href = resolveFrontendAsset('css/theme-professional.css?v=20261202-paper-vocabulary');
     document.head.appendChild(themeLink);
   }
 
@@ -54,7 +54,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const preferencesLink = document.createElement('link');
     preferencesLink.id = 'interface-preferences-css';
     preferencesLink.rel = 'stylesheet';
-    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261202-header-help');
+    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261202-design-cleanup');
     document.head.appendChild(preferencesLink);
   }
 
@@ -191,7 +191,8 @@ const attachSidebarSearchHandler = (root = document) => {
     cssRoot.style.setProperty('--site-brand', colors[600]);
     cssRoot.style.setProperty('--site-brand-dark', colors[700]);
     cssRoot.style.setProperty('--site-brand-secondary', colors[700]);
-    cssRoot.style.setProperty('--page-title-color', colors[700]);
+    // Titles use the main ink; the palette stays on accents and actions.
+    cssRoot.style.setProperty('--page-title-color', '#0f172a');
     cssRoot.style.setProperty('--brand-gradient', brandGradient);
     hoverStyle.textContent = `
       a { transition: color 0.2s ease; }
@@ -508,8 +509,8 @@ const attachSidebarSearchHandler = (root = document) => {
         themeWrap.className = 'site-menu-theme';
         themeWrap.innerHTML = `
           <label for="professional-theme-toggle">
-            <span><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Professional theme</span>
-            <input id="professional-theme-toggle" type="checkbox" aria-label="Toggle professional theme">
+            <span><i class="fas fa-file-lines" aria-hidden="true"></i> Paper view</span>
+            <input id="professional-theme-toggle" type="checkbox" aria-label="Use the Paper view on this device">
           </label>
         `;
         const userInfo = menu.querySelector('#user-info');
@@ -569,7 +570,7 @@ const attachSidebarSearchHandler = (root = document) => {
               const crumb = document.createElement('div');
               crumb.textContent = breadcrumb;
               crumb.className = 'page-breadcrumb site-brand-breadcrumb';
-              heading.insertAdjacentElement('afterend', crumb);
+              heading.insertAdjacentElement('beforebegin', crumb);
             }
           }
         }

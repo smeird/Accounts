@@ -58,7 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const result = await verify(credential);
       if (requestId !== activeRequest) return;
       status.textContent = 'Passkey verified. Opening your dashboard…';
-      window.location.assign(result.redirect || 'frontend/index.html');
+      window.location.assign(result.redirect || 'frontend/instant.html');
     } catch (error) {
       if (requestId !== activeRequest || (error && error.name === 'AbortError')) return;
       if (conditional && error && error.name === 'NotAllowedError') {

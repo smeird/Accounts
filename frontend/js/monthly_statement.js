@@ -181,7 +181,10 @@
         deltaTarget.classList.toggle('text-red-600', delta < 0);
         document.getElementById('savings-rate').textContent = `${(income > 0 ? delta / income * 100 : 0).toFixed(1)}%`;
         const categories = Object.entries(spending).sort((left, right) => right[1] - left[1]);
-        document.getElementById('largest-category').textContent = categories.length ? categories[0][0] : 'N/A';
+        document.getElementById('largest-category').textContent = categories.length ? categories[0][0] : '';
+        // Hide metric cards that have nothing to say this month rather than showing N/A.
+        const showMetric = (id, visible) => { const card = document.getElementById(id).closest('.cards'); if (card) card.hidden = !visible; };
+        showMetric('largest-category', categories.length > 0);
         const recurringPercent = outgoings > 0 ? recurringTotal / outgoings * 100 : 0;
         const oneOffPercent = outgoings > 0 ? oneOffTotal / outgoings * 100 : 0;
         setLines('recurring-ratio', [
@@ -194,7 +197,9 @@
         ]);
         const daysInMonth = new Date(year, month, 0).getDate();
         const burnRate = (outgoings - income) / daysInMonth;
-        document.getElementById('days-negative').textContent = burnRate > 0 && totalBalance > 0 ? integer.format(Math.floor(totalBalance / burnRate)) : 'N/A';
+        const runwayKnown = burnRate > 0 && totalBalance > 0;
+        document.getElementById('days-negative').textContent = runwayKnown ? integer.format(Math.floor(totalBalance / burnRate)) : '';
+        showMetric('days-negative', runwayKnown);
         const range=TransactionDrilldown.monthRange(year,month);
         const base=TransactionDrilldown.financial({...range,label:`${longMonth.format(new Date(year,month-1,1))} ${year}`});
         TransactionDrilldown.linkify('income-total',{...base,direction:'income',label:`Monthly income · ${longMonth.format(new Date(year,month-1,1))} ${year}`},currency.format(income));
@@ -256,6 +261,7 @@
             transaction.group_id = nextId;
             transaction.group_name = nextId ? selected.textContent : '';
             select.closest('.statement-group-editor').classList.toggle('is-missing', !nextId);
+            select.closest('.statement-group-editor').classList.toggle('statement-group-editor--empty', !nextId);
             showToast(nextId ? `Group changed to ${transaction.group_name}.` : 'Group removed.', 'success');
         } catch (error) {
             select.value = previousId;
@@ -266,7 +272,7 @@
     }
 
     function groupEditor(transaction) {
-        const wrapper = element('label', `statement-pill statement-pill--group statement-group-editor${transaction.group_id ? '' : ' is-missing'}`);
+        const wrapper = element('label', `statement-pill statement-pill--group statement-group-editor${transaction.group_id ? '' : ' is-missing statement-group-editor--empty'}`);
         const icon = element('i', 'fas fa-layer-group');
         icon.setAttribute('aria-hidden', 'true');
         wrapper.appendChild(icon);
@@ -287,12 +293,15 @@
         const cell = setCellLabel(element('td', 'statement-classification-cell'), 'Classification');
         const pills = element('div', 'statement-pills');
         if (isTransfer(transaction)) pills.appendChild(classificationPill('transfer', 'Transfer', 'Transfer', 'fa-right-left'));
-        pills.append(
-            classificationPill('segment', transaction.segment_name, 'Unsegmented', 'fa-chart-pie', transaction.segment_id),
-            classificationPill('category', transaction.category_name, 'Uncategorised', 'fa-folder', transaction.category_id),
-            classificationPill('tag', transaction.tag_name, 'Untagged', 'fa-tag', transaction.tag_id),
-            groupEditor(transaction)
-        );
+        // Rows lead with segment and tag. Category sits in the tag's tooltip and
+        // only appears as a pill when it is missing, so gaps stay visible. An
+        // unassigned group editor stays out of sight until the row is hovered
+        // or focused.
+        const tag = classificationPill('tag', transaction.tag_name, 'Untagged', 'fa-tag', transaction.tag_id);
+        if (transaction.tag_name && transaction.category_name) tag.title += ` · Category: ${transaction.category_name}`;
+        pills.append(classificationPill('segment', transaction.segment_name, 'Unsegmented', 'fa-chart-pie', transaction.segment_id), tag);
+        if (!transaction.category_name) pills.appendChild(classificationPill('category', '', 'Uncategorised', 'fa-folder'));
+        pills.appendChild(groupEditor(transaction));
         cell.appendChild(pills);
         return cell;
     }

@@ -96,3 +96,7 @@
     .trends-table td:last-child { grid-column:2; grid-row:1; align-self:start; padding:0; }
     .trends-table tbody tr:hover { background:#fff; }
 }
+
+/* The Glass headline card uses the shared navy financial brief. */
+body:not(.theme-professional) .trends-primary-card { background:var(--glass-hero-background); box-shadow:var(--glass-hero-shadow); }
+body:not(.theme-professional) .trends-primary-card__orb { display:none; }

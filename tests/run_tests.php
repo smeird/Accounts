@@ -986,6 +986,9 @@ assertEqual(85.0, (float)$instant['budget']['used'], 'Instant dashboard calculat
 assertEqual(true, (bool)$instant['recent'][0]['is_transfer'], 'Instant dashboard keeps transfers in recent activity');
 assertEqual(0, (int)$instant['data_quality']['untagged_transactions'], 'Instant dashboard excludes transfers from untagged attention counts');
 assertEqual(6, count($instant['trend']), 'Instant dashboard returns a six-month trend');
+$instantEarly = InstantDashboard::getSnapshot(new DateTimeImmutable('2026-08-03T12:00:00+01:00'));
+assertEqual('Spending pace appears after the first week of the month', $instantEarly['headline']['spending_pace']['label'], 'Instant dashboard waits a week before projecting spending pace');
+assertEqual([], array_values(array_filter($instantEarly['attention'], fn($item) => ($item['title'] ?? '') === 'Spending is running faster than last month')), 'Early-month overview raises no projection-based attention item');
 $closedAccount = Account::setClosed(2, true, '2026-08-10');
 assertEqual(true, (bool)$closedAccount['closed'], 'An account can be marked closed');
 assertEqual(0.0, (float)$db->query('SELECT ledger_balance FROM accounts WHERE id = 2')->fetchColumn(), 'Closing an account fixes its stored balance at zero');
