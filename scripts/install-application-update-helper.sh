@@ -3,7 +3,7 @@ set -euo pipefail
 
 readonly REPOSITORY=${1:-}
 readonly DEPLOYMENT_USER=${2:-}
-readonly WEB_USER=${3:-www-data}
+readonly WEB_USER=${3:-newaccounts}
 readonly HELPER_PATH=/usr/local/sbin/accounts-application-git
 readonly CONFIG_PATH=/etc/accounts-application-updater.conf
 readonly SUDOERS_PATH=/etc/sudoers.d/accounts-application-updater

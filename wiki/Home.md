@@ -4,7 +4,7 @@ Accounts is a self-hosted financial workspace for importing bank statements, mai
 
 ## Documentation
 
-- [Setup](Setup.md) — local and Apache configuration, upgrades and testing.
+- [Setup](Setup.md) — local and Nginx/PHP-FPM configuration, upgrades and testing.
 - [Phone Interface](PhoneInterface.md) — everyday phone use and the full-website handoff.
 - [Pensions & Retirement](Pensions.md) — saved planning assumptions and illustrative income.
 - [Mortgage Planner](Mortgages.md) — independent repayment and overpayment illustrations.
@@ -36,7 +36,7 @@ User access supports passwords with optional authenticator-app verification and 
 
 ## Where to begin
 
-For a new Raspberry Pi use [Setup](Setup.md#raspberry-pi-production-installation); manual installations need an empty PostgreSQL database and an explicitly created first user. Existing installations should back up and use Application Updates and Database Health, never the fresh-install table-reset command.
+For a fresh Ubuntu host, use [Setup](Setup.md#fresh-ubuntu-installation). Manual installations need an empty PostgreSQL database and an explicitly created first user. Existing installations should back up and use Application Updates and Database Health, never the fresh-install table-reset command.
 
 On iPhone, use the three-tab phone product or choose **Options → Full website** for imports and planning. Installation on the Home Screen is optional. Imports support OFX/QFX regardless of extension case; unfinished edits are protected when an import-triggered refresh is pending.
 

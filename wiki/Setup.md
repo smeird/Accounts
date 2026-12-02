@@ -2,24 +2,40 @@
 
 ## Requirements
 
-- PHP 8.5 or later
-- PDO PostgreSQL extension
-- PostgreSQL
-- Apache for the automated Pi installer; manually configured Apache or Nginx for production (the PHP development server is local-only)
+- Ubuntu 26.04 LTS with Nginx and PHP 8.5-FPM for production
+- PostgreSQL and PDO PostgreSQL
 - cURL, mbstring, ZIP, XML, OpenSSL, JSON, sessions and zlib in PHP; `pdo_sqlite` for the isolated tests
 - Node.js/npm only for development asset builds and JavaScript tests; committed assets need no production build
 
-Use the [README quick install](../README.md#simple-raspberry-pi-installation) for the short path. This page supplies configuration, recovery and verification details.
+## Existing production installation
 
-## Raspberry Pi production installation
+The hosted deployment serves [newaccounts.smeird.com](https://newaccounts.smeird.com/) from `/var/www/newaccounts` and tracks `origin/main`.
 
-The supported one-command production target is a fresh 64-bit Raspberry Pi OS Bookworm or Trixie system. Before running it:
+| Component | Hosted configuration |
+| --- | --- |
+| Nginx | `/etc/nginx/sites-enabled/newaccounts` |
+| PHP-FPM pool | `/etc/php/8.5/fpm/pool.d/newaccounts.conf` |
+| PHP-FPM socket | `/run/php/php8.5-fpm-newaccounts.sock` |
+| Runtime and checkout owner | `newaccounts`; Nginx connects as `www-data` |
+| Database | PostgreSQL; pool credentials stay outside the checkout |
+| Frontend cache policy | `/etc/nginx/snippets/accounts-frontend-cache.conf` |
 
-1. Create a public DNS record for the application hostname pointing to the internet connection used by the Pi.
-2. Forward inbound TCP ports 80 and 443 to the Pi. Keep working SSH access available.
-3. Confirm the Pi has outbound HTTPS access and at least 2 GiB free under `/var`.
-4. Do not pre-create `/var/www/accounts`, a PostgreSQL database named `accounts`, or its role `accounts_app`. The installer refuses these existing resources.
-5. Use a fresh host: the script runs a full OS package upgrade and configures Apache, UFW, fail2ban and unattended security updates. It installs PHP 8.5 from the Sury package repository. Package and certificate services must be reachable.
+Use **System → Application Updates** for a guarded update. On the managed host, the interactive deployment account also has `update-newaccounts`. Check the deployed commit and database schema after updating.
+
+```bash
+sudo -u newaccounts git -C /var/www/newaccounts status --short
+sudo -u newaccounts git -C /var/www/newaccounts log -1 --oneline
+sudo nginx -t
+sudo systemctl status nginx php8.5-fpm postgresql
+```
+
+## Fresh Ubuntu installation
+
+The [README quick install](../README.md#fresh-ubuntu-installation) provisions a new Accounts instance on Ubuntu 26.04 LTS using the distribution packages. Before running it:
+
+1. Point a public DNS record at the host and allow inbound TCP ports 80 and 443 through the firewall and any cloud security group. Keep SSH access available.
+2. Confirm outbound HTTPS access and at least 2 GiB free under `/var`.
+3. Leave `/var/www/newaccounts`, the `newaccounts` runtime identity, the `accounts` database and the `accounts_app` database role for the installer to create. Use the existing-installation procedure on a managed host.
 
 Run from an interactive SSH or local terminal:
 
@@ -27,83 +43,46 @@ Run from an interactive SSH or local terminal:
 curl -fsSL https://raw.githubusercontent.com/smeird/Accounts/main/deploy.sh | sudo bash
 ```
 
-Prompts are read directly from the terminal, including when the script itself arrives through a pipe. Submitted passwords are never written to the installer log. The installer generates the application database password, stores Apache environment settings in the root-owned `/etc/apache2/conf-available/accounts-env.conf`, and leaves the Git checkout free of generated configuration so Application Updates can perform its guarded fast-forward checks.
+The installer reads passwords from the terminal, generates a database password and writes it to the root-only PHP-FPM pool file outside Git. The temporary Nginx host serves only the ACME challenge during certificate issuance. After provisioning PostgreSQL and the first user, the installer validates PHP-FPM and Nginx and enables HTTPS. HTTP redirects to HTTPS, with the challenge path available for renewal. Host firewall and operating system maintenance are managed separately.
 
-The temporary HTTP virtual host exposes only the Let's Encrypt challenge path. The application is enabled after certificate issuance, schema creation, initial-user creation and Apache validation; normal HTTP requests then redirect to HTTPS. Certificate renewal retains the challenge exception and reloads Apache after deployment.
-
-### Installer safety and retrying
-
-- An existing application directory or `accounts` database is never overwritten. Preserve and inspect it before attempting another installation.
-- A DNS or certificate failure leaves only the challenge host active, so password login is not exposed over HTTP. Correct DNS/port forwarding and rerun the same command.
-- If a later phase fails, data created by that incomplete run is removed before the script exits when it is safe to do so. The certificate and installed operating-system packages may remain and are reused on the next run.
-- Detailed output is written to `/var/log/accounts-installer.log`; secrets are excluded.
-- The firewall permits the SSH port detected from `sshd`, plus ports 80 and 443. Check custom network policy before installing on a machine that is not new.
-
-After success, open the printed HTTPS URL, sign in with the user created by the installer, check **System → Database Health**, create a backup, and store it away from the Pi. Backups are gzip-compressed JSON, not encrypted; use secure or encrypted off-device storage. Reboot if the installer reports it is required. To migrate an earlier installation, use **System → Backup & Restore** after this clean setup. PDF email delivery is not configured by the installer and requires a separate mail transport.
-
-Useful diagnostics are:
+On a failed installation, review `/var/log/accounts-installer.log` and correct the reported problem before retrying. The installer attempts to remove the application resources it created. OS packages and issued certificates may remain for reuse. Certificate renewal is managed by `certbot.timer`; the deploy hook validates and reloads Nginx. PDF email delivery requires a separate mail transport.
 
 ```bash
-sudo apache2ctl configtest
-sudo systemctl status apache2 postgresql fail2ban
-sudo ufw status
+sudo nginx -t
+sudo php-fpm8.5 -t
+sudo systemctl status nginx php8.5-fpm postgresql certbot.timer
 sudo certbot renew --dry-run
-sudo -u www-data git -C /var/www/accounts status --short
 ```
+
+After sign-in, check **System → Database Health** and store a backup securely off-device.
 
 ## Database configuration
 
-Accounts reads:
+The live pool passes a PostgreSQL `DB_DSN`, `DB_USER` and `DB_PASS` to PHP. Keep the pool root-owned and readable only by root. A manual pool may use the individual connection fields instead of a DSN.
 
-- `DB_HOST`
-- `DB_PORT` (normally `5432`)
-- `DB_NAME`
-- `DB_USER`
-- `DB_PASS`
-- `DB_SSLMODE` (defaults to `prefer`)
-- `DB_DSN=sqlite::memory:` for tests only; a PostgreSQL PDO DSN may override the production connection fields. MySQL is not a supported runtime.
-- optional `PASSKEY_ORIGIN` and `PASSKEY_RP_ID` when the public HTTPS origin cannot be inferred behind a reverse proxy
-
-For Apache, keep credentials outside the repository:
-
-```apache
-<VirtualHost *:443>
-    ServerName accounts.example.test
-    DocumentRoot /var/www/accounts
-
-    <Directory /var/www/accounts>
-        Require all granted
-        AllowOverride All
-    </Directory>
-
-    SetEnv DB_HOST localhost
-    SetEnv DB_PORT 5432
-    SetEnv DB_NAME accounts
-    SetEnv DB_USER accounts_user
-    SetEnv DB_PASS replace_this
-    SetEnv DB_SSLMODE prefer
-    SetEnv PASSKEY_ORIGIN https://accounts.example.test
-    SetEnv PASSKEY_RP_ID accounts.example.test
-</VirtualHost>
+```ini
+clear_env = yes
+env[DB_DSN] = "pgsql:host=localhost;port=5432;dbname=accounts;sslmode=prefer"
+env[DB_USER] = accounts_app
+env[DB_PASS] = "replace_with_the_database_password"
 ```
 
-Apache `SetEnv` values exist inside web requests but are not automatically present in an interactive shell. If a CLI migration needs them, export the same values securely for that command or run the equivalent reviewed SQL through the database client.
+The alternative fields are `DB_HOST`, `DB_PORT` (normally 5432), `DB_NAME`, `DB_USER`, `DB_PASS` and optional `DB_SSLMODE` (defaults to `prefer`). PHP can infer the passkey origin and relying-party hostname from HTTPS; set `PASSKEY_ORIGIN` and `PASSKEY_RP_ID` explicitly if a proxy prevents that. `DB_DSN=sqlite::memory:` is for isolated tests.
 
-## Migrating an existing MySQL installation
+PHP-FPM pool variables apply to web requests. For CLI tasks, securely supply the same destination credentials to the command separately. Revalidate and reload PHP-FPM after changing its pool configuration.
 
-Use an application-level logical backup, never a data-directory conversion. Current `main` uses PostgreSQL-specific SQL: do not upgrade the source MySQL checkout or point current code at MySQL to produce the export.
+## Restoring an application backup
 
-1. While the old MySQL-compatible application is still running, create a complete backup using its **Backup & Restore** page. Stop further writes and take the final export before switching over. Preserve its code, database and configuration until verification succeeds.
-2. Create a separate fresh PostgreSQL installation through the Pi installer or the manual instructions below. Do not reset or reuse the source database.
-3. Restore the application backup into the new installation through **System → Backup & Restore**. Current restore also supports a local CLI file when the destination PostgreSQL environment is configured:
+1. Use **System → Backup & Restore** to make a complete backup of the source workspace. Stop source writes before taking the final export for a migration.
+2. Prepare a separate PostgreSQL installation, then restore the backup in **System → Backup & Restore**. With the destination connection configured, a local administrator can also restore from the CLI:
 
    ```bash
    php php_backend/public/restore.php /secure/path/accounts-final.json.gz
    ```
 
-4. Legacy JSON backups without version metadata are accepted; versioned backups must have the recognised application format and version no greater than 8. Older backups may omit newer feature sections. Validate the actual export on a disposable destination first; an arbitrary MySQL SQL dump is not an application backup.
-5. Check Database Health, users, account totals and balance dates, transaction counts and amounts, transfer/IGNORE exclusions, taxonomy, projects, budgets and any saved planners. Keep passwords available as recovery and verify passkeys separately; their original HTTPS hostname/RP identity must remain valid.
-6. Move traffic only after those checks. Keep the old installation offline but recoverable and retain the export off-device. Do not allow writes to both copies.
+3. Versioned backups must use the recognised application format, currently version 8. Older application backups may omit newer sections. Test the actual backup on a disposable destination before a migration.
+4. Verify Database Health, users, account totals and balance dates, transaction counts and amounts, transfer/IGNORE exclusions, taxonomy, projects, budgets and saved planners. An existing passkey requires its original HTTPS hostname and relying-party identity. Keep password recovery available and test passkeys separately.
+5. Switch traffic after verification and retain the export securely off-device.
 
 ## Manual installation and local development
 
@@ -123,7 +102,7 @@ printf '\n'
 export DB_PASS
 ```
 
-These shell exports are for this terminal only. For production, configure the same connection for the web server separately, outside the checkout. Confirm the destination is new and empty before running the next command: **it drops and recreates all application tables**. Use Database Health for an existing installation.
+These shell exports are for this terminal only. For production, configure the same connection in the PHP-FPM pool outside the checkout. Confirm the destination is new and empty before running the next command: **it drops and recreates all application tables**. Use Database Health for an existing installation.
 
 ```bash
 php php_backend/create_tables.php
@@ -143,9 +122,9 @@ unset ACCOUNTS_ADMIN_USER ACCOUNTS_ADMIN_PASSWORD
 php -S localhost:8000
 ```
 
-Open `http://localhost:8000/` and sign in. Do not open frontend files directly from disk. Localhost is the development exception for passkeys; production needs trusted HTTPS. Add further users under **System → Users**. The development server is not a production deployment.
+Open `http://localhost:8000/` and sign in. Do not open frontend files directly from disk. Localhost is the development exception for passkeys; production needs trusted HTTPS. Add further users under **System → Users**. Use Nginx and PHP-FPM for production.
 
-For production Apache, the virtual-host fragment above illustrates environment and directory settings only: it is not a complete TLS configuration. Provision a trusted certificate, enable the required modules, set the PHP upload limits for your statements/backups, and validate the host before exposing it. The Pi installer handles this for its supported target. For Nginx retain a working PHP-FPM handler and apply the cache policy below. Both CLI and web PHP must be 8.5+.
+For a manual production installation, configure Nginx with trusted HTTPS, a Unix socket for the dedicated PHP-FPM pool, and body limits aligned with the pool’s upload and POST limits. Serve only the root application entry points, `frontend/`, the root service worker and icons, and `php_backend/public/` endpoints. Keep dotfiles, private backend code and uploads outside public routing. Apply the [cache policy](#cache-behaviour) and test the configuration before exposing the site.
 
 ## Upgrades
 
@@ -154,7 +133,7 @@ For production Apache, the virtual-host fragment above illustrates environment a
 3. Run any release-specific migration documented in the README.
 4. Open **System → Database Health** and review the audit.
 5. Review and apply the catalogue-generated structural repairs required by your release. The one-off taxonomy recovery tools are direct administrative URLs, not normal sidebar tasks; see [Tag Taxonomy Rebuild](TagTaxonomyRebuild.md). Do not run the fresh-install schema reset during an upgrade.
-6. Reload Apache/PHP as required and verify the production site.
+6. If service configuration changed, validate and reload Nginx and PHP-FPM as needed. Verify the production site.
 
 ### Passkeys after migration
 
@@ -174,21 +153,30 @@ This removes the legacy uniqueness rule that could reject legitimate matching sa
 
 ## Cache behaviour
 
-Production Apache must allow `frontend/.htaccess`. Page shells use `no-store`; local CSS, JavaScript and JSON are revalidated. Avoid compensating for deployment problems with permanent query-string proliferation—update the shared cache policy when asset behaviour changes.
+Page shells use `no-store` and local CSS, JavaScript, JSON, manifests and the service worker require revalidation. The PHP application sets its own cache policy on authenticated responses and sign-in pages.
 
-For a root-hosted Nginx installation, copy `scripts/nginx-frontend-cache.conf` to `/etc/nginx/snippets/accounts-frontend-cache.conf` and include it inside each Accounts server block **after** its dot-file deny location. Keep the existing PHP/FastCGI handler. Adapt `/frontend/` and `/sw.js` only when hosting under a path prefix. Back up the site configuration, run `nginx -t`, then reload Nginx. Verify that frontend HTML responses contain `Cache-Control: no-store` and local CSS/JavaScript/manifest/service-worker responses require revalidation. Nginx does not read `.htaccess`; HTML meta tags alone do not provide the equivalent HTTP policy.
+For a root-hosted Nginx installation, install `scripts/nginx-frontend-cache.conf` as `/etc/nginx/snippets/accounts-frontend-cache.conf` and include it inside the Accounts server blocks after their dot-file deny rules. Keep the PHP-FPM handler. Adapt the paths for a prefix-hosted installation. When the snippet changes, update the installed copy, run `nginx -t`, reload Nginx, and inspect the response headers:
+
+```bash
+curl -fsSI https://newaccounts.smeird.com/frontend/index.html
+curl -fsSI https://newaccounts.smeird.com/frontend/js/menu.js
+curl -fsSI https://newaccounts.smeird.com/frontend/manifest.webmanifest
+curl -fsSI https://newaccounts.smeird.com/sw.js
+```
+
+Expect `no-store` on HTML and `must-revalidate` on the other responses. The manifest should have content type `application/manifest+json`. Static HTML retains its cache-control meta tag as a fallback.
 
 ### In-application updates for a private repository
 
-The web server should not receive a developer or deployment SSH private key. On an existing installation, first confirm that the checkout is clean and that its normal deployment user can fetch the matching branch. Then install the supplied root-owned command allowlist once:
+Keep deployment SSH keys under the authorised deployment account. For a private checkout that needs the helper, confirm that the checkout is clean and that its deployment account can fetch the matching branch. Replace `deployment-user` with that account and pass the PHP-FPM pool user as the third argument:
 
 ```bash
-sudo -u www-data git -C /var/www/newaccounts status --short
-sudo -u ubuntu git -C /var/www/newaccounts fetch --prune origin main
-sudo bash /var/www/newaccounts/scripts/install-application-update-helper.sh /var/www/newaccounts ubuntu
+sudo -u deployment-user git -C /var/www/newaccounts status --short
+sudo -u deployment-user git -C /var/www/newaccounts fetch --prune origin main
+sudo bash /var/www/newaccounts/scripts/install-application-update-helper.sh /var/www/newaccounts deployment-user newaccounts
 ```
 
-The first command must print nothing. The installer creates `/usr/local/sbin/accounts-application-git`, a root-only configuration file, and one narrow sudoers entry. The helper runs GitHub access as `ubuntu` but accepts only the exact inspection, fetch and fast-forward commands generated by **System → Application Updates**. It never accepts a repository path, remote URL, reset, checkout, arbitrary shell command or non-fast-forward merge from the browser.
+The first command must print nothing. The installer creates `/usr/local/sbin/accounts-application-git`, a root-only configuration file, and one narrow sudoers entry. The helper runs GitHub access as the deployment user but accepts only the exact inspection, fetch and fast-forward commands generated by **System → Application Updates**. It never accepts a repository path, remote URL, reset, checkout, arbitrary shell command or non-fast-forward merge from the browser.
 
 After installing it, open **System → Application Updates** and run **Check now**. If either helper source changes in a future release, deploy that release normally and re-run the installer so the protected system copy receives the reviewed update.
 
@@ -229,7 +217,7 @@ Use the installation’s existing HTTPS hostname, with a trusted certificate. Th
 
 Phones route to the dedicated **Overview / This month / Search** product. Sign-in uses a matching full-screen light/dark presentation, including recovery inside the installed app; the shared passkey, password, verification-code and original-user checks are unchanged. The phone sign-in does not automatically open the keyboard. Choose **Options → Full website** for imports, planners or administration; installation is optional and ordinary Safari works too. The full website retains its responsive desktop navigation. See [Phone Interface](PhoneInterface.md).
 
-The dedicated phone manifest is `frontend/phone.webmanifest`; the shared sign-in/full-site manifest is `frontend/manifest.webmanifest`. Its relative paths support root and subdirectory installations. `sw.js` lives at the installation root so its scope includes login and frontend pages. Apache must serve it as JavaScript and the manifest as `application/manifest+json`. Both must be same-origin and reachable without authentication. Existing API authentication remains enforced by PHP.
+The dedicated phone manifest is `frontend/phone.webmanifest`; the shared sign-in/full-site manifest is `frontend/manifest.webmanifest`. Its relative paths support root and subdirectory installations. `sw.js` lives at the installation root so its scope includes login and frontend pages. Nginx must serve it as JavaScript and the manifest as `application/manifest+json`. Both must be same-origin and reachable without authentication. Existing API authentication remains enforced by PHP.
 
 The service worker stores only `frontend/offline.html`, which contains no account data. All application navigations remain network-first with `no-store`; APIs, uploads, downloads and non-GET requests bypass the worker. No financial records, session tokens or form drafts are written to Cache API, IndexedDB or browser storage. If you lose connection during a write, inspect its current server state before retrying. Requests are never queued or automatically replayed.
 
@@ -261,4 +249,4 @@ Before production rollout, check on your iPhone:
 8. Deploy an update, save edits, and accept the update offer. Check Glass/Paper on the full website and light/dark on the dedicated phone interface.
 9. Return without importing and confirm no refresh prompt. Import a changed statement in another window, return after 30 seconds and confirm the figures refresh. Repeat with an unsaved classification and confirm the draft is preserved. An unchanged duplicate import should not trigger a refresh.
 
-Installer shell syntax, validation/self-tests and static policy checks can be run locally. They do not prove a fresh Bookworm/Trixie deployment, DNS/port forwarding, package availability, HTTPS issuance or reboot recovery. Complete those target-device checks before declaring a release verified; see [Documentation and release readiness](Documentation.md).
+Installer shell syntax, validation/self-tests and static policy checks can be run locally. Fresh Ubuntu provisioning, DNS, HTTPS issuance and reboot recovery require a separate end-to-end test; see [Documentation and release readiness](Documentation.md).

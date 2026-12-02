@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Accounts production installer for 64-bit Raspberry Pi OS (Bookworm/Trixie).
+# Accounts production installer for a fresh Ubuntu 26.04 LTS host.
 # Designed to run directly from curl, so prompts read from the controlling TTY.
 
 readonly REPO_URL="https://github.com/smeird/Accounts.git"
 readonly REPO_BRANCH="main"
-readonly INSTALL_DIR="/var/www/accounts"
+readonly INSTALL_DIR="/var/www/newaccounts"
 readonly DB_NAME="accounts"
 readonly DB_USER="accounts_app"
-readonly ENV_CONF="/etc/apache2/conf-available/accounts-env.conf"
-readonly SITE_CONF="/etc/apache2/sites-available/accounts.conf"
-readonly ACME_SITE_CONF="/etc/apache2/sites-available/accounts-acme.conf"
+readonly APP_USER="newaccounts"
+readonly APP_STATE="/var/lib/newaccounts"
+readonly FPM_POOL="/etc/php/8.5/fpm/pool.d/newaccounts.conf"
+readonly FPM_SOCKET="/run/php/php8.5-fpm-newaccounts.sock"
+readonly SITE_CONF="/etc/nginx/sites-available/newaccounts"
+readonly ENABLED_SITE="/etc/nginx/sites-enabled/newaccounts"
+readonly CACHE_CONF="/etc/nginx/snippets/accounts-frontend-cache.conf"
+readonly RENEWAL_HOOK="/etc/letsencrypt/renewal-hooks/deploy/reload-accounts-nginx"
 readonly ACME_ROOT="/var/lib/letsencrypt"
 readonly LOG_FILE="/var/log/accounts-installer.log"
 readonly MIN_FREE_KB=2097152
@@ -19,7 +24,10 @@ readonly MIN_FREE_KB=2097152
 CURRENT_PHASE="startup checks"
 STAGING_DIR=""
 DB_CREATED=0
+DB_ROLE_CREATED=0
 INSTALL_MOVED=0
+APP_USER_CREATED=0
+WEB_CONFIG_STARTED=0
 TTY_PATH="/dev/tty"
 
 log() {
@@ -38,21 +46,35 @@ cleanup_on_error() {
     fi
 
     set +e
+    if (( WEB_CONFIG_STARTED == 1 )); then
+        rm -f "$ENABLED_SITE" "$SITE_CONF" "$CACHE_CONF" "$RENEWAL_HOOK"
+        nginx -t >>"$LOG_FILE" 2>&1 && systemctl reload nginx >>"$LOG_FILE" 2>&1
+        if [[ -f "$FPM_POOL" ]]; then
+            rm -f "$FPM_POOL"
+            systemctl reload php8.5-fpm >>"$LOG_FILE" 2>&1
+        fi
+    fi
     if (( INSTALL_MOVED == 1 )) && [[ -d "$INSTALL_DIR/.git" ]]; then
-        a2dissite accounts >/dev/null 2>&1
-        a2ensite accounts-acme >/dev/null 2>&1
-        systemctl reload apache2 >/dev/null 2>&1
         find "$INSTALL_DIR" -mindepth 1 -delete >/dev/null 2>&1
         rmdir "$INSTALL_DIR" >/dev/null 2>&1
-        INSTALL_MOVED=0
     fi
-    if (( DB_CREATED == 1 )) && command -v psql >/dev/null 2>&1; then
+    if (( DB_CREATED == 1 )); then
         runuser -u postgres -- dropdb --if-exists "$DB_NAME" >/dev/null 2>&1
+    fi
+    if (( DB_ROLE_CREATED == 1 )); then
         runuser -u postgres -- dropuser --if-exists "$DB_USER" >/dev/null 2>&1
     fi
-    if [[ -n "$STAGING_DIR" && -d "$STAGING_DIR" && "$STAGING_DIR" == /var/www/.accounts-install.* ]]; then
+    if [[ -n "$STAGING_DIR" && -d "$STAGING_DIR" && "$STAGING_DIR" == /var/www/.newaccounts-install.* ]]; then
         find "$STAGING_DIR" -mindepth 1 -delete >/dev/null 2>&1
         rmdir "$STAGING_DIR" >/dev/null 2>&1
+    fi
+
+    if (( APP_USER_CREATED == 1 )); then
+        if [[ -d "$APP_STATE" ]]; then
+            find "$APP_STATE" -mindepth 1 -delete >/dev/null 2>&1
+            rmdir "$APP_STATE" >/dev/null 2>&1
+        fi
+        userdel "$APP_USER" >/dev/null 2>&1
     fi
 
     printf '\n[Accounts] Installation stopped during: %s\n' "$CURRENT_PHASE" >&2
@@ -150,21 +172,20 @@ umask 077
 touch "$LOG_FILE"
 chmod 600 "$LOG_FILE"
 [[ -r "$TTY_PATH" && -w "$TTY_PATH" ]] || fail "An interactive terminal is required. Run the curl command from SSH or a local terminal."
-[[ ! -e "$INSTALL_DIR" ]] || fail "$INSTALL_DIR already exists. Preserve or remove it manually after confirming it contains no needed data."
+exec 9>/run/lock/accounts-installer.lock
+flock -n 9 || fail "Another Accounts installation is running."
+[[ ! -e "$INSTALL_DIR" && ! -L "$INSTALL_DIR" ]] || fail "$INSTALL_DIR already exists. Preserve or remove it manually after confirming it contains no needed data."
 
 CURRENT_PHASE="platform validation"
-ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
-[[ "$ARCH" == "arm64" || "$ARCH" == "aarch64" ]] || fail "64-bit Raspberry Pi OS is required (detected: $ARCH)."
 [[ -r /etc/os-release ]] || fail "Cannot identify the operating system."
 # shellcheck disable=SC1091
 source /etc/os-release
-CODENAME=${VERSION_CODENAME:-}
-[[ "$CODENAME" == "bookworm" || "$CODENAME" == "trixie" ]] || fail "Raspberry Pi OS Bookworm or Trixie is required (detected: ${CODENAME:-unknown})."
-if [[ -r /proc/device-tree/model ]]; then
-    MODEL=$(tr -d '\0' </proc/device-tree/model)
-    [[ "$MODEL" == *"Raspberry Pi"* ]] || fail "This does not appear to be Raspberry Pi hardware (detected: $MODEL)."
-elif [[ ${ID:-} != "raspbian" && ${ID:-} != "debian" ]]; then
-    fail "This does not appear to be Raspberry Pi OS."
+[[ ${ID:-} == "ubuntu" && ${VERSION_ID:-} == "26.04" ]] || fail "Ubuntu 26.04 LTS is required."
+for path in "$APP_STATE" "$SITE_CONF" "$ENABLED_SITE" "$CACHE_CONF" "$FPM_POOL" "$RENEWAL_HOOK"; do
+    [[ ! -e "$path" && ! -L "$path" ]] || fail "$path already exists. Use the existing-installation guide."
+done
+if id "$APP_USER" >/dev/null 2>&1 || getent group "$APP_USER" >/dev/null; then
+    fail "The $APP_USER runtime user or group already exists. Use the existing-installation guide."
 fi
 FREE_KB=$(df -Pk /var | awk 'NR==2 {print $4}')
 [[ "$FREE_KB" =~ ^[0-9]+$ ]] || fail "Could not determine free disk space under /var."
@@ -195,77 +216,45 @@ while true; do
     printf 'Passwords did not match. Try again.\n' >"$TTY_PATH"
 done
 unset ADMIN_PASS_CONFIRM
-printf '\nBefore continuing, ensure:\n  - %s resolves publicly to this connection\n  - TCP ports 80 and 443 reach this Raspberry Pi\n  - SSH access is working\n\n' "$DOMAIN" >"$TTY_PATH"
-require_confirmation "DNS and port forwarding are ready"
+printf '\nBefore continuing, ensure:\n  - %s resolves publicly to this connection\n  - TCP ports 80 and 443 reach this host\n  - SSH access is working\n\n' "$DOMAIN" >"$TTY_PATH"
+require_confirmation "DNS and inbound ports are ready"
 
 CURRENT_PHASE="network preflight"
 curl -fsSI --connect-timeout 10 https://github.com/ >/dev/null || fail "GitHub is unreachable over HTTPS."
 curl -fsS --connect-timeout 10 https://acme-v02.api.letsencrypt.org/directory >/dev/null || fail "Let’s Encrypt is unreachable over HTTPS."
 
 CURRENT_PHASE="operating-system packages"
-log "Updating Raspberry Pi OS packages. This can take several minutes."
+log "Installing Ubuntu packages."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update >>"$LOG_FILE" 2>&1
-apt-get -y full-upgrade >>"$LOG_FILE" 2>&1
 apt-get install -y \
-    lsb-release ca-certificates curl >>"$LOG_FILE" 2>&1
-curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
-dpkg -i /tmp/debsuryorg-archive-keyring.deb >>"$LOG_FILE" 2>&1
-rm -f /tmp/debsuryorg-archive-keyring.deb
-write_file /etc/apt/sources.list.d/php.list 0644 \
-    "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ ${CODENAME} main"
-apt-get update >>"$LOG_FILE" 2>&1
-apt-get install -y \
-    apache2 postgresql postgresql-client git curl ca-certificates openssl certbot \
-    ufw fail2ban unattended-upgrades \
-    libapache2-mod-php8.5 php8.5-cli php8.5-common php8.5-pgsql php8.5-curl php8.5-mbstring php8.5-zip php8.5-xml \
+    nginx postgresql postgresql-client git curl ca-certificates openssl certbot \
+    php8.5-fpm php8.5-cli php8.5-pgsql php8.5-curl php8.5-mbstring php8.5-zip php8.5-xml \
     >>"$LOG_FILE" 2>&1
-
-CURRENT_PHASE="host security"
-systemctl enable --now postgresql apache2 fail2ban >/dev/null
-a2enmod env headers expires rewrite ssl >/dev/null
-SSH_PORT=$( { command -v sshd >/dev/null 2>&1 && sshd -T 2>/dev/null || true; } | awk '$1 == "port" { print $2; exit }')
-SSH_PORT=${SSH_PORT:-22}
-ufw default deny incoming >>"$LOG_FILE"
-ufw default allow outgoing >>"$LOG_FILE"
-ufw allow "${SSH_PORT}/tcp" comment 'SSH' >>"$LOG_FILE"
-ufw allow 80/tcp comment 'HTTP / ACME' >>"$LOG_FILE"
-ufw allow 443/tcp comment 'Accounts HTTPS' >>"$LOG_FILE"
-ufw --force enable >>"$LOG_FILE"
-write_file /etc/fail2ban/jail.d/accounts-ssh.local 0644 "[sshd]
-enabled = true"
-systemctl restart fail2ban
-write_file /etc/apt/apt.conf.d/52accounts-unattended-upgrades 0644 'APT::Periodic::Update-Package-Lists "1";
-APT::Periodic::Unattended-Upgrade "1";'
-write_file /etc/apache2/conf-available/accounts-hardening.conf 0644 'ServerTokens Prod
-ServerSignature Off
-TraceEnable Off'
-a2enconf accounts-hardening >/dev/null
+systemctl enable --now nginx php8.5-fpm postgresql >>"$LOG_FILE" 2>&1
 
 CURRENT_PHASE="TLS certificate"
-install -d -o www-data -g www-data -m 0755 "$ACME_ROOT/.well-known/acme-challenge"
-write_file "$ACME_SITE_CONF" 0644 "<VirtualHost *:80>
-    ServerName ${DOMAIN}
-    DocumentRoot ${ACME_ROOT}
-    <Directory ${ACME_ROOT}>
-        AllowOverride None
-        Options None
-        Require all granted
-    </Directory>
-    RewriteEngine On
-    RewriteCond %{REQUEST_URI} !^/\\.well-known/acme-challenge/
-    RewriteRule ^ - [R=503,L]
-</VirtualHost>"
-a2dissite 000-default >/dev/null 2>&1 || true
-a2ensite accounts-acme >/dev/null
-apache2ctl configtest >>"$LOG_FILE" 2>&1
-systemctl reload apache2
+install -d -o root -g root -m 0755 "$ACME_ROOT" "$ACME_ROOT/.well-known" "$ACME_ROOT/.well-known/acme-challenge"
+WEB_CONFIG_STARTED=1
+write_file "$SITE_CONF" 0644 "server {
+    listen 80;
+    listen [::]:80;
+    server_name ${DOMAIN};
+    location ^~ /.well-known/acme-challenge/ {
+        root ${ACME_ROOT};
+        try_files \$uri =404;
+    }
+    location / { return 503; }
+}"
+ln -s "$SITE_CONF" "$ENABLED_SITE"
+nginx -t >>"$LOG_FILE" 2>&1
+systemctl reload nginx
 log "Requesting the HTTPS certificate for $DOMAIN."
 certbot certonly --webroot -w "$ACME_ROOT" -d "$DOMAIN" \
     --email "$CERT_EMAIL" --agree-tos --no-eff-email --non-interactive \
     >>"$LOG_FILE" 2>&1 || fail "Let’s Encrypt validation failed. The application remains unavailable; verify DNS and ports 80/443."
-write_file /etc/letsencrypt/renewal-hooks/deploy/reload-accounts-apache 0755 '#!/bin/sh
-systemctl reload apache2'
+write_file "$RENEWAL_HOOK" 0755 '#!/bin/sh
+nginx -t && systemctl reload nginx'
 
 CURRENT_PHASE="database provisioning"
 if runuser -u postgres -- psql -Atqc "SELECT datname FROM pg_database WHERE datname='${DB_NAME}'" | grep -qx "$DB_NAME"; then
@@ -275,88 +264,112 @@ if runuser -u postgres -- psql -Atqc "SELECT rolname FROM pg_roles WHERE rolname
     fail "Database role '$DB_USER' already exists. It has not been modified."
 fi
 DB_PASS=$(openssl rand -hex 24)
-runuser -u postgres -- psql -v ON_ERROR_STOP=1 \
-    -c "CREATE ROLE ${DB_USER} LOGIN PASSWORD '${DB_PASS}'" >>"$LOG_FILE" 2>&1
-DB_CREATED=1
+printf "CREATE ROLE %s LOGIN PASSWORD '%s';\n" "$DB_USER" "$DB_PASS" | \
+    runuser -u postgres -- psql -v ON_ERROR_STOP=1 >>"$LOG_FILE" 2>&1
+DB_ROLE_CREATED=1
 runuser -u postgres -- createdb --owner="$DB_USER" "$DB_NAME" >>"$LOG_FILE" 2>&1
+DB_CREATED=1
 
 CURRENT_PHASE="application checkout"
-STAGING_DIR=$(mktemp -d /var/www/.accounts-install.XXXXXX)
-chown www-data:www-data "$STAGING_DIR"
-runuser -u www-data -- git clone --branch "$REPO_BRANCH" --single-branch "$REPO_URL" "$STAGING_DIR" >>"$LOG_FILE" 2>&1
+useradd --system --user-group --no-create-home --home-dir "$APP_STATE" --shell /usr/sbin/nologin "$APP_USER"
+APP_USER_CREATED=1
+install -d -o "$APP_USER" -g "$APP_USER" -m 0700 "$APP_STATE" "$APP_STATE/sessions"
+STAGING_DIR=$(mktemp -d /var/www/.newaccounts-install.XXXXXX)
+chown "$APP_USER":www-data "$STAGING_DIR"
+(umask 022; runuser -u "$APP_USER" -- git clone --branch "$REPO_BRANCH" --single-branch "$REPO_URL" "$STAGING_DIR") >>"$LOG_FILE" 2>&1
 [[ ! -e "$STAGING_DIR/.env" ]] || fail "The repository unexpectedly contains a .env file."
-write_file "$ENV_CONF" 0640 "SetEnv DB_HOST localhost
-SetEnv DB_PORT 5432
-SetEnv DB_NAME ${DB_NAME}
-SetEnv DB_USER ${DB_USER}
-SetEnv DB_PASS ${DB_PASS}
-SetEnv DB_SSLMODE prefer
-SetEnv PASSKEY_ORIGIN https://${DOMAIN}
-SetEnv PASSKEY_RP_ID ${DOMAIN}"
-chgrp www-data "$ENV_CONF"
-a2enconf accounts-env >/dev/null
-
+unset DB_DSN
 export DB_HOST=localhost DB_PORT=5432 DB_NAME DB_USER DB_PASS DB_SSLMODE=prefer
 php8.5 "$STAGING_DIR/php_backend/create_tables.php" >>"$LOG_FILE" 2>&1
 export ADMIN_USER ADMIN_PASS
 php8.5 -r 'require $argv[1]; User::create(getenv("ADMIN_USER"), getenv("ADMIN_PASS"));' \
     "$STAGING_DIR/php_backend/models/User.php" >>"$LOG_FILE" 2>&1
 unset ADMIN_PASS
-install -d -o www-data -g www-data -m 0750 "$STAGING_DIR/php_backend/uploads"
-chown -R www-data:www-data "$STAGING_DIR"
-[[ -z $(runuser -u www-data -- git -C "$STAGING_DIR" status --porcelain --untracked-files=normal) ]] || fail "The new checkout is unexpectedly dirty."
+install -d -o "$APP_USER" -g "$APP_USER" -m 0750 "$STAGING_DIR/php_backend/uploads"
+chmod 0750 "$STAGING_DIR"
+[[ -z $(runuser -u "$APP_USER" -- git -C "$STAGING_DIR" status --porcelain --untracked-files=normal) ]] || fail "The new checkout is unexpectedly dirty."
 
-CURRENT_PHASE="Apache application configuration"
-PHP_APACHE_DIR=$(find /etc/php -mindepth 2 -maxdepth 2 -type d -path '*/apache2' | sort -V | tail -n 1)
-[[ -n "$PHP_APACHE_DIR" ]] || fail "Could not locate the Apache PHP configuration directory."
-write_file "$PHP_APACHE_DIR/conf.d/99-accounts.ini" 0644 'upload_max_filesize = 128M
-post_max_size = 132M
-memory_limit = 256M
-max_execution_time = 120
-session.cookie_httponly = 1
-session.cookie_secure = 1
-session.cookie_samesite = Lax
-expose_php = Off'
-write_file "$SITE_CONF" 0644 "<VirtualHost *:80>
-    ServerName ${DOMAIN}
-    Alias /.well-known/acme-challenge/ ${ACME_ROOT}/.well-known/acme-challenge/
-    <Directory ${ACME_ROOT}/.well-known/acme-challenge>
-        AllowOverride None
-        Options None
-        Require all granted
-    </Directory>
-    RewriteEngine On
-    RewriteCond %{REQUEST_URI} !^/\\.well-known/acme-challenge/
-    RewriteRule ^ https://${DOMAIN}%{REQUEST_URI} [R=301,L,NE]
-</VirtualHost>
+CURRENT_PHASE="Nginx and PHP-FPM configuration"
+write_file "$FPM_POOL" 0600 "[newaccounts]
+user = ${APP_USER}
+group = ${APP_USER}
+listen = ${FPM_SOCKET}
+listen.owner = www-data
+listen.group = www-data
+listen.mode = 0660
+pm = ondemand
+pm.max_children = 4
+clear_env = yes
+security.limit_extensions = .php
+env[DB_DSN] = \"pgsql:host=localhost;port=5432;dbname=${DB_NAME};sslmode=prefer\"
+env[DB_USER] = ${DB_USER}
+env[DB_PASS] = ${DB_PASS}
+env[PASSKEY_ORIGIN] = https://${DOMAIN}
+env[PASSKEY_RP_ID] = ${DOMAIN}
+php_admin_value[upload_max_filesize] = 128M
+php_admin_value[post_max_size] = 132M
+php_admin_value[memory_limit] = 256M
+php_admin_value[max_execution_time] = 120
+php_admin_value[session.save_path] = ${APP_STATE}/sessions
+php_admin_flag[session.cookie_httponly] = on
+php_admin_flag[session.cookie_secure] = on
+php_admin_value[session.cookie_samesite] = Lax
+php_admin_flag[expose_php] = off"
+php-fpm8.5 -t >>"$LOG_FILE" 2>&1
+systemctl reload php8.5-fpm
 
-<VirtualHost *:443>
-    ServerName ${DOMAIN}
-    DocumentRoot ${INSTALL_DIR}
-    DirectoryIndex index.php
-    SSLEngine on
-    SSLCertificateFile /etc/letsencrypt/live/${DOMAIN}/fullchain.pem
-    SSLCertificateKeyFile /etc/letsencrypt/live/${DOMAIN}/privkey.pem
-    <Directory ${INSTALL_DIR}>
-        AllowOverride All
-        Options -Indexes +FollowSymLinks
-        Require all granted
-    </Directory>
-    Header always set Strict-Transport-Security \"max-age=31536000; includeSubDomains\"
-    Header always set X-Content-Type-Options \"nosniff\"
-    Header always set X-Frame-Options \"SAMEORIGIN\"
-    Header always set Referrer-Policy \"strict-origin-when-cross-origin\"
-    ErrorLog \${APACHE_LOG_DIR}/accounts-error.log
-    CustomLog \${APACHE_LOG_DIR}/accounts-access.log combined
-</VirtualHost>"
+install -o root -g root -m 0644 "$STAGING_DIR/scripts/nginx-frontend-cache.conf" "$CACHE_CONF"
+write_file "$SITE_CONF" 0644 "server {
+    listen 80;
+    listen [::]:80;
+    server_name ${DOMAIN};
+    location ^~ /.well-known/acme-challenge/ {
+        root ${ACME_ROOT};
+        try_files \$uri =404;
+    }
+    location / { return 301 https://${DOMAIN}\$request_uri; }
+}
 
-mv "$STAGING_DIR" "$INSTALL_DIR"
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name ${DOMAIN};
+    root ${INSTALL_DIR};
+    client_max_body_size 132m;
+    server_tokens off;
+    ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location = / { rewrite ^ /index.php last; }
+    location ~ /\. { return 404; }
+
+    location ~ ^/(?:index|logout|settings|users|frontend/menu|php_backend/public/[a-z0-9_]+)\.php\$ {
+        try_files \$uri =404;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
+        fastcgi_pass unix:${FPM_SOCKET};
+        fastcgi_read_timeout 125s;
+        fastcgi_hide_header Cache-Control;
+        add_header Cache-Control \"no-store, no-cache, must-revalidate, max-age=0\" always;
+        add_header Strict-Transport-Security \"max-age=31536000\" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+    }
+    location ~* \.php(?:/|\$) { return 404; }
+
+    include ${CACHE_CONF};
+    location /frontend/ { try_files \$uri =404; }
+    location ~ ^/favicon\.(?:png|svg)\$ { try_files \$uri =404; }
+    location / { return 404; }
+}"
+
+nginx -t >>"$LOG_FILE" 2>&1
+mv -T "$STAGING_DIR" "$INSTALL_DIR"
 STAGING_DIR=""
 INSTALL_MOVED=1
-a2dissite accounts-acme >/dev/null
-a2ensite accounts >/dev/null
-apache2ctl configtest >>"$LOG_FILE" 2>&1
-systemctl reload apache2
+systemctl reload nginx
 
 CURRENT_PHASE="installation verification"
 [[ $(php8.5 -r 'echo PHP_VERSION_ID;') -ge 80500 ]] || fail "PHP 8.5 is not active."
@@ -366,29 +379,39 @@ done
 PGPASSWORD="$DB_PASS" psql -h localhost -U "$DB_USER" -d "$DB_NAME" -Atqc \
     "SELECT 1 FROM users WHERE username='${ADMIN_USER}' LIMIT 1" | grep -qx 1 \
     || fail "The initial user or database connection could not be verified."
-runuser -u www-data -- git -c safe.directory="$INSTALL_DIR" -C "$INSTALL_DIR" fetch --prune origin "$REPO_BRANCH" >>"$LOG_FILE" 2>&1
-[[ -z $(runuser -u www-data -- git -c safe.directory="$INSTALL_DIR" -C "$INSTALL_DIR" status --porcelain --untracked-files=normal) ]] \
+runuser -u "$APP_USER" -- git -C "$INSTALL_DIR" fetch --prune origin "$REPO_BRANCH" >>"$LOG_FILE" 2>&1
+[[ -z $(runuser -u "$APP_USER" -- git -C "$INSTALL_DIR" status --porcelain --untracked-files=normal) ]] \
     || fail "The deployed checkout is dirty, so in-app updates would be blocked."
 
 HTTPS_HEADERS=$(curl -fsSI --resolve "${DOMAIN}:443:127.0.0.1" "https://${DOMAIN}/")
 grep -Eiq '^HTTP/.* 200' <<<"$HTTPS_HEADERS" || fail "The HTTPS login page did not return HTTP 200."
 grep -Eiq '^set-cookie:.*secure' <<<"$HTTPS_HEADERS" || fail "The login page did not issue a secure session cookie."
+grep -Eiq '^cache-control:.*no-store' <<<"$HTTPS_HEADERS" || fail "The login page can be cached."
+HTML_HEADERS=$(curl -fsSI --resolve "${DOMAIN}:443:127.0.0.1" "https://${DOMAIN}/frontend/index.html")
+grep -Eiq '^cache-control:.*no-store' <<<"$HTML_HEADERS" || fail "The frontend page shell can be cached."
+for asset in frontend/js/menu.js sw.js frontend/manifest.webmanifest; do
+    ASSET_HEADERS=$(curl -fsSI --resolve "${DOMAIN}:443:127.0.0.1" "https://${DOMAIN}/${asset}")
+    grep -Eiq '^cache-control:.*must-revalidate' <<<"$ASSET_HEADERS" || fail "$asset is missing its cache policy."
+done
+grep -Eiq '^content-type: application/manifest\+json' <<<"$ASSET_HEADERS" || fail "Nginx is serving the wrong manifest content type."
 HTTP_HEADERS=$(curl -sSI --resolve "${DOMAIN}:80:127.0.0.1" "http://${DOMAIN}/")
 grep -Eiq '^location: https://' <<<"$HTTP_HEADERS" || fail "HTTP is not redirecting to HTTPS."
 API_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' --resolve "${DOMAIN}:443:127.0.0.1" "https://${DOMAIN}/php_backend/public/current_user.php")
 [[ "$API_STATUS" == "401" ]] || fail "The unauthenticated API check returned HTTP $API_STATUS instead of 401."
 certbot renew --dry-run >>"$LOG_FILE" 2>&1 || fail "Certificate renewal dry-run failed."
-systemctl is-active --quiet apache2 postgresql fail2ban || fail "One or more required services are not active."
-ufw status | grep -q 'Status: active' || fail "UFW is not active."
+systemctl enable --now certbot.timer >>"$LOG_FILE" 2>&1
+for service in nginx php8.5-fpm postgresql; do
+    systemctl is-active --quiet "$service" || fail "$service is not active."
+done
 
-COMMIT=$(runuser -u www-data -- git -C "$INSTALL_DIR" rev-parse --short=7 HEAD)
+COMMIT=$(runuser -u "$APP_USER" -- git -C "$INSTALL_DIR" rev-parse --short=7 HEAD)
 trap - EXIT
 printf '\nAccounts installation complete.\n'
 printf 'URL: https://%s/\n' "$DOMAIN"
 printf 'Administrator: %s\n' "$ADMIN_USER"
 printf 'Installed commit: %s\n' "$COMMIT"
 printf 'Installer log: %s (contains no submitted passwords)\n' "$LOG_FILE"
-printf 'Next: sign in, create an encrypted backup, and store it away from this Raspberry Pi.\n'
+printf 'Next: sign in, check Database Health, and store a backup securely off-device.\n'
 if [[ -f /var/run/reboot-required ]]; then
     printf 'A system reboot is required: sudo reboot\n'
 fi

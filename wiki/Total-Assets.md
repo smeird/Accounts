@@ -25,7 +25,7 @@ Lower/higher cases change pension and liquid-asset growth by two percentage poin
 
 ## Saving and backups
 
-One installation-wide scenario is stored with optimistic revisions in the `total_assets_plan` setting; no schema migration is required. Include **Settings**, **Pensions** and **Mortgages** in [Backup & Restore](Setup.md#backups-and-restores) to preserve the full planning context. Drafts stay in memory and never enter browser storage or service-worker caches. Tables and calculations remain available if charts cannot load.
+One installation-wide scenario is stored with optimistic revisions in the `total_assets_plan` setting; no schema migration is required. Include **Settings**, **Pensions** and **Mortgages** in [Backup & Restore](Setup.md#restoring-an-application-backup) to preserve the full planning context. Drafts stay in memory and never enter browser storage or service-worker caches. Tables and calculations remain available if charts cannot load.
 
 Verification: `php tests/total_assets_test.php`, `php tests/run_tests.php`, and `tests/total_assets_browser.cjs` with Playwright and a local PHP server. Browser tests use isolated source fixtures and real PHP forecasts; they do not modify application financial data.
 

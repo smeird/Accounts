@@ -10,12 +10,12 @@ const menuJs = fs.readFileSync(path.join(__dirname, 'menu.js'), 'utf8');
 const sidebarCss = fs.readFileSync(path.join(frontendDirectory, 'sidebar.css'), 'utf8');
 
 assert.match(menuJs, /app-shell-root[\s\S]*app-shell-body[\s\S]*app-shell[\s\S]*app-shell-main/, 'the authenticated layout should expose stable shell hooks');
-assert.match(menuJs, /sidebar\.css\?v=20261019-iphone-web-app/, 'the shared shell stylesheet cache key should include the site-wide tablet fix');
+assert.match(menuJs, /sidebar\.css(?:\?[^'"\s]+)?['"]/, 'the shared shell stylesheet should be loaded');
 assert.match(sidebarCss, /@supports \(height:100dvh\)[\s\S]*height:100dvh!important/, 'the application shell should follow the live mobile browser viewport');
 assert.match(sidebarCss, /\.app-shell-main[\s\S]*overscroll-behavior-y:contain/, 'the main touch scroller should not chain into the page');
 assert.match(processesCss, /\.processes-main[\s\S]*safe-area-inset-bottom/, 'Automation Centre should preserve tappable space below its final action');
 assert.match(processesJs, /resetPanel\?\.addEventListener\('toggle'[\s\S]*scrollIntoView\([\s\S]*block: 'nearest'/, 'opening the reset panel should reveal its action on tablet browsers');
-assert.match(processesPage, /processes\.css\?v=20260825-ipad-scroll/, 'the Automation Centre stylesheet cache key should include the tablet fix');
-assert.match(processesPage, /processes\.js\?v=20260825-ipad-scroll/, 'the Automation Centre script cache key should include the tablet fix');
+assert.match(processesPage, /processes\.css(?:\?[^'"\s]+)?['"]/, 'the Automation Centre stylesheet should be loaded');
+assert.match(processesPage, /processes\.js(?:\?[^'"\s]+)?['"]/, 'the Automation Centre script should be loaded');
 
 console.log('processes tablet scroll tests passed');

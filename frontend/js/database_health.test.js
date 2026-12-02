@@ -5,7 +5,7 @@ const healthy = normaliseHealthPayload({
     status: 'healthy',
     healthy: true,
     checked_at: '2026-08-14T00:00:00Z',
-    database: { name: 'accounts', driver: 'mysql' },
+    database: { name: 'accounts', driver: 'pgsql' },
     summary: { issues: 0 },
     issues: []
 });

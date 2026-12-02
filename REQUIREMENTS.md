@@ -9,7 +9,7 @@ This document describes the current functional baseline. New work should preserv
 - Exclude confirmed transfers and `IGNORE`-tagged transactions from analytical totals.
 - Preserve transaction history when accounts are closed; closed accounts have a zero live balance.
 - Return structured errors and show useful loading, empty, success and failure states.
-- Prevent stale page shells and local assets after deployment.
+- Run production on Ubuntu 26.04 LTS with Nginx, PHP 8.5-FPM, and PostgreSQL. Page shells use `no-store`, and local code, styles, manifests, and the service worker require revalidation.
 - Support keyboard use, descriptive labels and responsive layouts without horizontal document overflow.
 - Give every active navigation page a modern page header and contextual help.
 

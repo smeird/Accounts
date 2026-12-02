@@ -1,6 +1,6 @@
 # Documentation and release readiness
 
-Reviewed against application commit `595a78c` on 24 October 2026. This is a documentation alignment pass, not a release announcement or a claim that every production scenario has been tested.
+The October alignment below records the review of application commit `595a78c` on 24 October 2026. The current deployment stack and managed-host procedures are maintained in [Setup](Setup.md#existing-production-installation).
 
 ## Documentation ownership
 
@@ -28,7 +28,7 @@ Run from the application checkout; choose a new temporary directory or reuse you
 - Documented the statement-import revision, quiet session checks and deferred refresh while edits are unfinished.
 - Added missing planning and Group Analysis coverage; retained separate ledger and planner semantics.
 - Corrected manual first-user provisioning and the destructive scope of the fresh-schema command.
-- Removed instructions to run PostgreSQL-only current code against a MySQL source. Migration exports must come from the old compatible application before upgrading it.
+- Documented migration through a complete logical application backup produced by the source installation.
 - Clarified current backup format 8, gzip versus encryption, HTTPS/passkey requirements, cache policy and historical taxonomy navigation.
 - Labelled historical reviews so their old findings are not presented as a current release defect inventory. Individual findings remain subject to fresh reproduction; no blanket security or concurrency clearance is implied.
 
@@ -36,14 +36,14 @@ Run from the application checkout; choose a new temporary directory or reuse you
 
 Run `python3 scripts/check_docs.py` for local Markdown paths, page anchors and Bash-snippet syntax without executing the examples. The documentation pass also checks published Wiki link rendering, documented source paths and installer validation. Python 3.9+ and Bash are required for these documentation tools. Application tests for the deployed import-refresh change include the PHP suite, web-app policy/login-return tests and a Chromium regression covering quiet unchanged resumes, import-triggered refreshes, pending edits, deferred phone refresh and authentication checks.
 
-The Pi installer has shell syntax, self-test and policy regression coverage in `tests/deploy_installer_test.sh`. These checks do not provision a Pi or contact package/certificate services. No fresh Bookworm/Trixie hardware installation or disposable PostgreSQL restore was performed in this documentation pass; PostgreSQL server tools are not installed in the local verification environment. ShellCheck is also unavailable locally, so its documented command remains an additional release check. The installer tracks `main`, not a release tag; a GitHub release does not automatically pin future installations.
+The Ubuntu installer has shell syntax, self-test and policy regression coverage in `tests/deploy_installer_test.sh`. Fresh host provisioning, certificate issue and restoration into a disposable PostgreSQL instance require separate acceptance tests. The installer tracks `main`; pin a separately reviewed source revision when testing a release candidate.
 
 Before a release:
 
-1. Run the installer on the supported fresh 64-bit Raspberry Pi OS target(s) you intend to claim. Verify package installation, DNS, inbound ports, certificate issue/renewal, first login, Database Health and reboot recovery. Record the OS image and installed commit.
+1. Run the installer on a fresh Ubuntu 26.04 LTS host. Verify package installation, DNS, inbound ports, certificate issue/renewal, first login, Database Health and reboot recovery. Record the OS image and installed commit.
 2. Create a full backup, restore into a disposable PostgreSQL installation and compare account/ledger totals, taxonomy, users, planner documents and identity-sequence behaviour. Test any legacy backup version claimed for migration with an actual representative export.
 3. Complete the [physical iPhone checklist](Setup.md#physical-iphone-verification), including Home Screen behaviour, passkeys, TOTP AutoFill, session expiry, offline recovery and import-triggered refresh with a draft. The confirmed file-picker fix covers only that selection flow.
-4. Run the relevant application regression suites and browser checks on the candidate commit, inspect failed CI, and review installation/upgrade notes. The repository contains legacy deployment workflows that call a site-specific `automated_deployment.php` endpoint absent from this checkout; do not assume those workflows demonstrate a healthy deployment. Application Updates is the documented deployment control.
+4. Run the relevant application regression suites and browser checks on the candidate commit, inspect failed CI, and review installation/upgrade notes. Application Updates and the managed host’s update command are the supported release paths.
 5. Check both repository documentation and the rendered Wiki mirror. Identify remaining known issues and write release notes before choosing a version/tag.
 
-No new release is created by this documentation update. Fresh-install, migration and physical-device evidence above remain explicit acceptance work, rather than inferred success from unit tests.
+Record fresh-install, migration and physical-device acceptance evidence with the release.

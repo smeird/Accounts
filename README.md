@@ -100,61 +100,26 @@ Frontend pages live in `frontend/`. Authenticated JSON endpoints live in `php_ba
 
 ## Installation
 
-### Simple Raspberry Pi installation
+### Existing production installation
 
-Use a fresh Raspberry Pi running **64-bit Raspberry Pi OS Bookworm or Trixie**. The installer creates a new Accounts installation; it does not overwrite an existing one.
+Accounts runs on Ubuntu 26.04 LTS with Nginx, PHP 8.5-FPM and PostgreSQL. The hosted checkout is `/var/www/newaccounts` on `newaccounts.smeird.com`. Use **System → Application Updates** or the host’s `update-newaccounts` command for routine releases. See [Setup](wiki/Setup.md#existing-production-installation) for the service layout and upgrade checks.
 
-#### 1. Prepare the Pi and your network
+### Fresh Ubuntu installation
 
-Before running the installer:
-
-1. Give the Pi a stable local IP address and make sure SSH works.
-2. Create a public DNS name, such as `accounts.example.com`, pointing to your internet connection.
-3. Forward TCP ports **80** and **443** from the router to the Pi.
-4. Confirm that at least 2 GB is free under `/var`:
-
-   ```bash
-   df -h /var
-   ```
-
-5. Do not create `/var/www/accounts` or an `accounts` database—the installer creates both.
-
-#### 2. Run the installer
-
-Connect to the Pi using SSH, then run:
+On a fresh **Ubuntu 26.04 LTS** host, point the public DNS name at the host, allow inbound TCP ports **80** and **443**, keep SSH access available, and ensure at least 2 GiB is free under `/var`. Run from an interactive terminal:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/smeird/Accounts/main/deploy.sh | sudo bash
 ```
 
-The installer asks for:
+Enter the public hostname, certificate contact email, first username and a password of at least 12 characters. The installer provisions Nginx, PHP-FPM, PostgreSQL and HTTPS. After it finishes, sign in, check **System → Database Health**, and create an off-device backup under **System → Backup & Restore**. To move an existing Accounts workspace, restore its application backup there.
 
-- the public DNS name;
-- an email address for the HTTPS certificate;
-- the first administrator username;
-- a password of at least 12 characters;
-- confirmation that DNS and port forwarding are ready.
-
-It then installs and configures Apache, PostgreSQL, PHP 8.5, HTTPS and certificate renewal, the firewall, fail2ban, and automatic security updates. This can take several minutes, particularly while Raspberry Pi OS packages are updated.
-
-#### 3. Sign in and check the installation
-
-When installation finishes, it prints the secure address and installed code version. Open the displayed `https://` address and sign in with the administrator details you entered.
-
-After signing in:
-
-1. Open **System → Database Health** and confirm the database is current.
-2. Open **System → Backup & Restore**, create a backup, and store it away from the Pi.
-3. If moving from an older Accounts installation, restore its backup through **System → Backup & Restore**.
-
-If installation stops, correct the reported problem and run the same command again. Detailed output is stored in `/var/log/accounts-installer.log`. DNS and router configuration remain external prerequisites, and the Pi needs outbound internet access for installation, update checks, hosted interface libraries, and optional OpenAI features. The installer will not expose the application over ordinary HTTP if HTTPS certificate validation fails.
-
-For troubleshooting and a detailed description of the safety checks, see [Setup](wiki/Setup.md#raspberry-pi-production-installation).
+See [Setup](wiki/Setup.md#fresh-ubuntu-installation) for diagnostics and recovery. The installer is for a new instance.
 
 ### Manual setup
 
 1. Install PHP 8.5, PDO PostgreSQL and PostgreSQL. Production installs also require PHP cURL, mbstring, ZIP, XML, OpenSSL, JSON and session support.
-2. Provide `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` and optionally `DB_SSLMODE` to PHP. Apache deployments can use `SetEnv` in the virtual host.
+2. Provide `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` and optionally `DB_SSLMODE` to PHP. For production, configure these through the dedicated PHP-FPM pool outside the checkout.
 3. **For a new empty database only**, create the schema. This command drops existing application tables; use Database Health for upgrades:
 
    ```bash
@@ -170,17 +135,17 @@ For troubleshooting and a detailed description of the safety checks, see [Setup]
 
    Open `http://localhost:8000/`.
 
-After upgrades, open **System → Database Health**. It identifies missing tables, columns, indexes and relationships without modifying transaction records. See [Setup](wiki/Setup.md) for Apache and environment details.
+After upgrades, open **System → Database Health**. It identifies missing tables, columns, indexes and relationships without modifying transaction records. See [Setup](wiki/Setup.md#database-configuration) for PHP-FPM and database configuration.
 
-Existing MySQL installations require a one-time logical migration; do not point PostgreSQL at the old files or run the clean-schema command against the existing database. Export a complete application backup first, then follow [Migrating from MySQL](wiki/Setup.md#migrating-an-existing-mysql-installation).
+For a move between servers, use a complete [application backup and restore](wiki/Setup.md#restoring-an-application-backup).
 
-Existing private-repository deployments can enable **System → Application Updates** without exposing a deployment SSH key to Apache. Install the root-owned, allowlisted helper once, naming the checkout and the Linux user that already has read access to GitHub:
+Existing private-repository deployments can enable **System → Application Updates** without exposing a deployment SSH key to PHP-FPM. Install the root-owned, allowlisted helper once, naming the checkout and the Linux user that already has read access to GitHub:
 
 ```bash
-sudo bash scripts/install-application-update-helper.sh /var/www/newaccounts ubuntu
+sudo bash scripts/install-application-update-helper.sh /var/www/newaccounts deployment-user newaccounts
 ```
 
-The helper grants `www-data` only the fixed Git status, fetch and clean fast-forward operations used by the application. It refuses arbitrary commands, other repositories, other remotes, branch changes, dirty worktrees and non-fast-forward updates. Re-run the installer after a release changes either helper script, because the installed root-owned copy is deliberately not self-modifying.
+Replace `deployment-user` with the authorised deployment account for your checkout. The helper grants the `newaccounts` PHP-FPM user only the fixed Git status, fetch and clean fast-forward operations used by the application. It refuses arbitrary commands, other repositories, other remotes, branch changes, dirty worktrees and non-fast-forward updates. Re-run the installer after a release changes either helper script, because the installed root-owned copy is deliberately not self-modifying.
 
 The original AI-assisted taxonomy rebuild used **Tag Rebuild Safety**, **Taxonomy Studio** and **Taxonomy Cutover** to create an immutable baseline, stage and review a compact vocabulary, apply classifications atomically, and retire the legacy catalogue without changing financial data. That rebuild is now complete. Its pages and stored evidence remain available for recovery and audit, while normal work happens in **Organise → Tagging → Rebuild history**. See [Tag Taxonomy Rebuild](wiki/TagTaxonomyRebuild.md).
 
@@ -240,7 +205,7 @@ Run the web-app policy and safe-login-return checks with `npm run test:web-app`.
 for test_file in frontend/js/*.test.js; do node "$test_file"; done
 ```
 
-Validate the Raspberry Pi installer with:
+Validate the Ubuntu installer with:
 
 ```bash
 bash tests/deploy_installer_test.sh
@@ -259,7 +224,7 @@ Documentation maintenance and the current verification limits are recorded in [D
 
 Use **System → Backup & Restore** for gzipped JSON backups and **System → Export Data** for OFX, CSV and JSON extracts or a complete Excel financial workbook. The Excel export includes a period summary, pivot-style analysis and a filterable transaction ledger; internal transfers and ignored rows remain visible but are excluded from analytical totals. Current full backups use format version 8 and include passkey public credentials, tag-rebuild runs and immutable classification snapshots, pension plans and mortgage plans. Gzip compresses these files; it does not encrypt them. Store them securely off-device and verify a restore into a disposable installation before relying on them. Treat them as sensitive financial data.
 
-Keep credentials and API tokens outside the repository, serve production over HTTPS (required by browsers for passkeys outside localhost), allow the included `.htaccess` cache policy, and deploy from `main`. `PASSKEY_ORIGIN` and `PASSKEY_RP_ID` may be set when a reverse proxy means PHP cannot infer the public HTTPS origin and hostname. Do not use `--allow-unrelated-histories` on a production checkout; preserve configuration/uploads and use a clean clone if the server directory does not share this repository’s history.
+Keep credentials and API tokens outside the repository, serve production over HTTPS (required by browsers for passkeys outside localhost), apply the [Nginx cache policy](wiki/Setup.md#cache-behaviour), and deploy from `main`. `PASSKEY_ORIGIN` and `PASSKEY_RP_ID` may be set when a reverse proxy means PHP cannot infer the public HTTPS origin and hostname. Do not use `--allow-unrelated-histories` on a production checkout; preserve configuration/uploads and use a clean clone if the server directory does not share this repository’s history.
 
 ### Pension planning
 
