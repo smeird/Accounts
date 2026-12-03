@@ -7,6 +7,9 @@ const engine = process.env.ACCOUNTS_TEST_BROWSER === 'webkit' ? webkit : chromiu
     const browser = await engine.launch({ headless: true });
     try {
         const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true, serviceWorkers: 'block' });
+        // These checks cover the full website on a phone (Options → Full website), not the
+        // dedicated phone product that narrow windows open by default.
+        await context.addInitScript(() => { try { sessionStorage.setItem('accounts-desktop-interface', '1'); } catch (_) {} });
         const page = await context.newPage(), errors = [];
         let expired = false, imports = 0;
         page.on('pageerror', error => errors.push(error.message));

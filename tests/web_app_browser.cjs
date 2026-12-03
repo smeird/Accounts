@@ -8,6 +8,9 @@ const base = process.env.ACCOUNTS_TEST_URL || 'http://127.0.0.1:8018';
     const browser = await engine.launch({ headless: true });
     try {
         const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+        // These checks cover the full website on a phone (Options → Full website), not the
+        // dedicated phone product that narrow windows open by default.
+        await context.addInitScript(() => { try { sessionStorage.setItem('accounts-desktop-interface', '1'); } catch (_) {} });
         const page = await context.newPage(), errors = [], calls = [];
         let signedIn = true, username = 'Preview', writes = 0;
         const tx = { id: 17, account_id: 1, account_name: 'Current account', date: '2026-10-17', amount: -25, description: 'Cafe test', tag_name: '', category_name: '', segment_name: '', group_name: '', transfer_id: null };
@@ -42,6 +45,8 @@ const base = process.env.ACCOUNTS_TEST_URL || 'http://127.0.0.1:8018';
         await page.getByRole('button', { name: 'Edit this transaction classification' }).click();
         assert.equal(await page.locator('.transaction-phone-editor').evaluate(element => element.open), true);
         await page.screenshot({ path: '/tmp/accounts-iphone-editor.png', fullPage: true });
+        // New tag creation is an explicit disclosure on Transaction Details.
+        await page.locator('#transaction-new-tag > summary').click();
         await page.fill('#tag', 'Unfinished cafe tag');
         assert.equal(await page.evaluate(() => AppWeb.hasEdits()), true);
         assert.equal(await page.locator('#tag').evaluate(element => getComputedStyle(element).fontSize), '16px');
@@ -62,10 +67,11 @@ const base = process.env.ACCOUNTS_TEST_URL || 'http://127.0.0.1:8018';
         await page.waitForFunction(() => !document.querySelector('.web-app-session').open);
         assert.equal(await page.inputValue('#tag'), 'Unfinished cafe tag');
         await page.click('#save-transaction');
-        await page.waitForFunction(() => document.getElementById('transaction-status').textContent === 'Changes saved');
+        await page.waitForFunction(() => document.getElementById('transaction-status').textContent === 'Classification saved.');
         assert.equal(writes, 1);
         assert.equal(await page.evaluate(() => AppWeb.hasEdits()), false);
-        assert.equal(await page.evaluate(() => Object.keys(sessionStorage).length), 0);
+        // Only the Full website preference may be stored; never drafts or figures.
+        assert.equal(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key !== 'accounts-desktop-interface').length), 0);
         // Reauthenticate in a same-origin frame: installed iPhone apps need
         // their own cookie store, rather than a separate Safari window.
         await context.route('**/index.php?**', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><body><button id="complete" onclick="location.href='frontend/reauth_complete.html'">Complete sign-in</button></body></html>` }));

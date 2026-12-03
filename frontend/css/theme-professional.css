@@ -77,9 +77,9 @@
   [class*="-panel "]
 ) {
   border: 0 !important;
-  background-color: #ffffff;
+  background-color: #ffffff !important;
   box-shadow: none !important;
-  backdrop-filter: none;
+  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
@@ -130,13 +130,13 @@
   }
 
   .theme-professional table th {
-    padding-top: .42rem;
-    padding-bottom: .42rem;
+    padding-top: .42rem !important;
+    padding-bottom: .42rem !important;
   }
 
   .theme-professional table td {
-    padding-top: .4rem;
-    padding-bottom: .4rem;
+    padding-top: .4rem !important;
+    padding-bottom: .4rem !important;
   }
 
   .theme-professional .account-avatar,
@@ -206,10 +206,10 @@ body.theme-professional .ops-main :is(
 ) {
   border:0!important;
   border-top:1px solid var(--paper-rule)!important;
-  border-radius:0;
+  border-radius:0 !important;
   background-color:transparent!important;
   box-shadow:none !important;
-  backdrop-filter:none;
+  backdrop-filter:none !important;
   -webkit-backdrop-filter:none!important;
 }
 
@@ -392,8 +392,8 @@ body.theme-professional :is(.ops-main,dialog,[role="dialog"]) :is(
   .transaction-tag-picker__field,.settings-suffix
 ) {
   box-sizing:border-box;
-  min-height:var(--paper-control-height);
-  padding-block:0;
+  min-height:var(--paper-control-height) !important;
+  padding-block:0 !important;
   padding-inline:.72rem;
   border:1px solid var(--paper-control-border)!important;
   border-radius:var(--paper-control-radius)!important;
@@ -505,9 +505,9 @@ body.theme-professional .tabulator .tabulator-footer,
 body.theme-professional .tabulator .tabulator-calcs-holder,
 body.theme-professional .ops-table-paginator {
   border-color:var(--paper-rule)!important;
-  border-radius:0;
+  border-radius:0 !important;
   background:#f7f7f4!important;
-  box-shadow:none;
+  box-shadow:none !important;
 }
 
 body.theme-professional :is(.highcharts-container,.highcharts-container.glass-chart) {
@@ -780,7 +780,7 @@ body.theme-professional .ops-main #run-analysis {
 }
 body.theme-professional .ops-main #run-analysis:hover { background:var(--brand-color-700,#4338ca)!important; }
 body.theme-professional .ops-main #statement-sort { border-radius:.18rem!important; }
-body.theme-professional .ops-main :is(.trends-table-wrap,.forecast-range) { border-radius:0; background:transparent; box-shadow:none; }
+body.theme-professional .ops-main :is(.trends-table-wrap,.forecast-range) { border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
 body.theme-professional .forecast-confidence { border-radius:.18rem; color:var(--paper-muted); background:transparent; }
 body.theme-professional .forecast-confidence--high { color:#16704b!important; }
 body.theme-professional .forecast-confidence--medium { color:#865b16!important; }
@@ -1060,7 +1060,7 @@ body.theme-professional .ops-main [class*="-chip"]:not(.burn-segment-dot) {
   border-radius:var(--paper-control-radius)!important;
   color:var(--paper-ink) !important;
   background:transparent !important;
-  box-shadow:none;
+  box-shadow:none !important;
 }
 body.theme-professional .ops-main [class*="-filter"]:is(button,a):is(.is-active,[aria-pressed="true"],[aria-selected="true"]) {
   border-color:var(--paper-ink);

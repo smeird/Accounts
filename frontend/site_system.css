@@ -56,14 +56,14 @@
 .site-system-page .ops-titlebar { padding:.8rem 1rem; border-color:var(--site-line); background:linear-gradient(120deg,rgba(248,250,252,.88),rgba(238,242,255,.56)); }
 .site-system-page .ops-titlebar h2,.site-system-page .ops-titlebar h3 { color:var(--site-ink); font-size:.82rem; font-weight:850; letter-spacing:-.015em; }
 .site-system-page .ops-table-content,.site-system-page .ops-chart-content { padding:1rem; }
-.site-system-page .tabulator { overflow:hidden; border:0; border-radius:.9rem; background:transparent; font-size:.7rem; }
+.site-system-page .tabulator { overflow:hidden; border:0 !important; border-radius:.9rem; background:transparent; font-size:.7rem; }
 .site-system-page .tabulator .tabulator-header { border:0; background:#f8fafc; }
-.site-system-page .tabulator .tabulator-header .tabulator-col { border-color:#e2e8f0; color:#475569; background:#f8fafc; }
+.site-system-page .tabulator .tabulator-header .tabulator-col { border-color:#e2e8f0 !important; color:#475569; background:#f8fafc; }
 .site-system-page .tabulator .tabulator-header .tabulator-col-title { font-size:.62rem; font-weight:850; letter-spacing:.045em; text-transform:uppercase; }
-.site-system-page .tabulator .tabulator-row { border-color:#eef2f7; background:rgba(255,255,255,.68) !important; }
+.site-system-page .tabulator .tabulator-row { border-color:#eef2f7 !important; background:rgba(255,255,255,.68) !important; }
 .site-system-page .tabulator .tabulator-row:nth-child(even) { background:rgba(248,250,252,.74)!important; }
 .site-system-page .tabulator .tabulator-row:hover { background:#eef2ff!important; }
-.site-system-page .tabulator .tabulator-cell { padding:.64rem .52rem; border-color:#eef2f7; color:#334155; }
+.site-system-page .tabulator .tabulator-cell { padding:.64rem .52rem; border-color:#eef2f7 !important; color:#334155; }
 .site-system-page .tabulator a { color:var(--site-brand-dark); font-weight:780; }
 .site-system-page .tabulator .tabulator-footer { border-color:#e2e8f0; background:#f8fafc; }
 .site-system-page .ops-native-table th { color:#475569; background:#f8fafc; font-size:.62rem; letter-spacing:.04em; text-transform:uppercase; }

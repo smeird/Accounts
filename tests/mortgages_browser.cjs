@@ -10,7 +10,9 @@ const assert=require('node:assert/strict');
         page.on('pageerror',e=>errors.push(e.message));
         const today=new Date().toISOString().slice(0,10);
         let saved={revision:1,plan:{lender:'Example mortgage',balance:120000,balance_date:today,monthly_payment:1000,remaining_months:180,rate:4.5,extra_monthly:0,lump_sum:0,rate_change_month:0,future_rate:4.5,recalculate_on_change:true}},conflict=false;
+        // Block every chart CDN so the fallback is tested the same way on any network.
         await page.route('https://code.highcharts.com/**',route=>route.abort());
+        await page.route('https://cdn.jsdelivr.net/npm/highcharts*/**',route=>route.abort());
         await page.route('**/php_backend/public/**',async route=>{
             const req=route.request(),path=new URL(req.url()).pathname;let json={};
             if(path.endsWith('/current_user.php'))json={username:'Preview'};

@@ -169,7 +169,7 @@
 .recurring-panel__totals strong { margin-top: .14rem; color: var(--recurring-ink); font-size: .875rem; font-weight: 850; letter-spacing: -.025em; }
 .recurring-table { padding: 0; }
 .recurring-table.modern-table.tabulator {
-    width: calc(100% - 1.5rem);
+    width: calc(100% - 1.5rem) !important;
     margin: 0 .75rem .75rem;
 }
 .recurring-panel .modern-table-toolbar { align-items: center; gap: .75rem; margin: 0; padding: .6rem .75rem .7rem; }
@@ -186,14 +186,14 @@
 body.recurring-spend-page .recurring-panel .modern-table-search-input {
     min-height: 2.3rem !important;
     height: 2.3rem !important;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
     outline: 0 !important;
-    box-shadow: none;
-    -webkit-appearance: none;
-    appearance: none;
+    box-shadow: none !important;
+    -webkit-appearance: none !important;
+    appearance: none !important;
 }
 .recurring-table.modern-table.tabulator .tabulator-footer-contents { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
 .recurring-table.modern-table.tabulator .tabulator-page-counter { margin: 0 auto 0 0; color: var(--recurring-muted); font-size: .75rem; }
@@ -266,24 +266,24 @@ body.recurring-spend-page .recurring-panel .modern-table-search-input {
     .recurring-panel .modern-table-toolbar { align-items: stretch; gap: .5rem; padding: .55rem; }
     .recurring-panel .modern-table-search { width: 100%; }
     body.recurring-spend-page .recurring-table.tabulator .tabulator-footer .tabulator-footer-contents {
-        align-items: stretch;
-        flex-direction: column;
+        align-items: stretch !important;
+        flex-direction: column !important;
     }
     body.recurring-spend-page .recurring-table.tabulator .tabulator-page-counter {
         display: block;
         width: 100%;
-        flex: 0 0 auto;
-        float: none;
-        margin: 0;
+        flex: 0 0 auto !important;
+        float: none !important;
+        margin: 0 !important;
     }
     body.recurring-spend-page .recurring-table.tabulator .tabulator-paginator {
-        display: grid;
+        display: grid !important;
         width: 100%;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: .28rem;
-        flex: 0 0 auto;
-        float: none;
-        text-align: left;
+        flex: 0 0 auto !important;
+        float: none !important;
+        text-align: left !important;
         white-space: normal;
     }
     body.recurring-spend-page .recurring-table.tabulator .tabulator-pages { display: contents; }

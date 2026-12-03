@@ -68,6 +68,8 @@ jobs:
     timeout-minutes: 30
     env:
       ACCOUNTS_TEST_URL: http://127.0.0.1:8000
+      # Serve chart checks from a local Highcharts copy instead of the public CDN.
+      HIGHCHARTS_TEST_SOURCE: node_modules/highcharts/highcharts.js
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -80,7 +82,7 @@ jobs:
           node-version: '22'
       - name: Install Playwright
         run: |
-          npm install --no-save --no-package-lock playwright@1.63.0
+          npm install --no-save --no-package-lock playwright@1.63.0 highcharts@12
           npx playwright install --with-deps chromium webkit
       - name: Prepare screenshot folder used by the tests
         run: sudo mkdir -p /private/tmp && sudo chmod 1777 /private/tmp
