@@ -43,12 +43,13 @@ const assert = require('node:assert/strict');
                 await page.waitForTimeout(300);
                 const bottom = await settle();
                 assert.ok(bottom > 700, 'Wheel scrolling reaches the lower workspace');
+                // WebKit may start an animated scroll late: allow up to 3s for the panel to move.
+                const movedAbove = limit => page.waitForFunction(value => document.querySelector('main').scrollTop < value, limit, { timeout: 3000 }).then(() => true, () => false);
                 await page.mouse.wheel(0, -400);
-                await page.waitForTimeout(300);
-                assert.ok(await settle() < bottom - 100, 'First upward wheel gesture leaves the bottom');
+                assert.ok(await movedAbove(bottom - 100), 'First upward wheel gesture leaves the bottom');
+                await settle();
                 await page.mouse.wheel(0, -400);
-                await page.waitForTimeout(300);
-                assert.ok(await settle() < bottom - 500, 'Further upward scrolling stays responsive');
+                assert.ok(await movedAbove(bottom - 500), 'Further upward scrolling stays responsive');
                 await page.close();
                 console.log(`PASS: ${name}, ${paper ? 'Paper' : 'Glass'} reverses wheel scrolling from the bottom`);
             }
