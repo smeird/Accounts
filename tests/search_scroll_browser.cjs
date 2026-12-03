@@ -28,16 +28,26 @@ const assert = require('node:assert/strict');
                 // Allow the table's first layout and the shell's font pass to settle.
                 await page.waitForTimeout(500);
                 await page.mouse.move(1150, 700);
+                // WebKit animates wheel scrolling, so measure only once the panel has settled.
+                const settle = () => main.evaluate(el => new Promise(resolve => {
+                    let last = el.scrollTop, stable = 0, ticks = 0;
+                    const timer = setInterval(() => {
+                        ticks++;
+                        stable = el.scrollTop === last ? stable + 1 : 0;
+                        last = el.scrollTop;
+                        if (stable >= 4 || ticks >= 60) { clearInterval(timer); resolve(last); }
+                    }, 50);
+                }));
                 await page.mouse.wheel(0, 8000);
-                await page.waitForTimeout(700);
-                const bottom = await main.evaluate(el => el.scrollTop);
+                await page.waitForTimeout(300);
+                const bottom = await settle();
                 assert.ok(bottom > 700, 'Wheel scrolling reaches the lower workspace');
                 await page.mouse.wheel(0, -400);
-                await page.waitForTimeout(500);
-                assert.ok(await main.evaluate(el => el.scrollTop) < bottom - 100, 'First upward wheel gesture leaves the bottom');
+                await page.waitForTimeout(300);
+                assert.ok(await settle() < bottom - 100, 'First upward wheel gesture leaves the bottom');
                 await page.mouse.wheel(0, -400);
-                await page.waitForTimeout(500);
-                assert.ok(await main.evaluate(el => el.scrollTop) < bottom - 500, 'Further upward scrolling stays responsive');
+                await page.waitForTimeout(300);
+                assert.ok(await settle() < bottom - 500, 'Further upward scrolling stays responsive');
                 await page.close();
                 console.log(`PASS: ${name}, ${paper ? 'Paper' : 'Glass'} reverses wheel scrolling from the bottom`);
             }
