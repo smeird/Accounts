@@ -150,7 +150,7 @@
 
 - Find Transactions preserves group/tag/date evidence filters and keeps results usable when chart assets fail. Free-text group and classification name searches are case-insensitive on PostgreSQL.
 
-- Monthly Activity pie slices filter the local ledger to the contributing outgoing, non-transfer transactions for that category, clear the table search, and scroll to the ledger. All activity clears the category filter.
+- Monthly Activity's spending composition is a Highcharts sunburst (loaded with `modules/sunburst.js`): segments on the inner ring (unsegmented spending as "Unsegmented"), their categories on the outer ring, with categories shaded from their segment's colour. Selecting a category filters the local ledger to its contributing outgoing, non-transfer transactions, clears the table search and scrolls to the ledger; selecting a segment zooms into it, with a breadcrumb back. All activity clears the category filter.
 
 - Find Transactions shows a signed Amount total in a wrapping footer below the table (visible on mobile and independent of fixed column widths) for all matching rows across pages. Table filtering recalculates it; transfer and ignored rows contribute when present in the result set.
 

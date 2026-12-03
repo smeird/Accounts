@@ -75,6 +75,7 @@
             document.head.appendChild(script);
         });
         highchartsPromise = (window.Highcharts ? Promise.resolve() : loadScript('https://code.highcharts.com/highcharts.js'))
+            .then(() => (window.Highcharts.seriesTypes && window.Highcharts.seriesTypes.sunburst) ? null : loadScript('https://code.highcharts.com/modules/sunburst.js'))
             .then(() => loadScript('https://code.highcharts.com/modules/accessibility.js'))
             .then(() => {
                 if (window.applyChartTheme) window.applyChartTheme();
@@ -149,6 +150,8 @@
         let oneOffTotal = 0;
         const spending = {};
         const previousSpending = {};
+        // Spending by segment, then category, for the sunburst's two rings.
+        const segmentSpending = {};
 
         data.forEach(transaction => {
             if (isTransfer(transaction)) return;
@@ -161,6 +164,9 @@
                 outgoings += expense;
                 expenseCount += 1;
                 spending[category] = (spending[category] || 0) + expense;
+                const segment = transaction.segment_name || 'Unsegmented';
+                segmentSpending[segment] = segmentSpending[segment] || {};
+                segmentSpending[segment][category] = (segmentSpending[segment][category] || 0) + expense;
                 if (recurringSet.has(transaction.description.toLowerCase())) recurringTotal += expense;
                 else oneOffTotal += expense;
             }
@@ -218,8 +224,8 @@
         const incomeAverage=document.createElement('a');incomeAverage.className='transaction-drilldown-link';incomeAverage.href=TransactionDrilldown.url({...base,direction:'income',label:'Transactions behind average income size'});incomeAverage.textContent=`Income: ${currency.format(incomeCount?income/incomeCount:0)}`;
         const expenseAverage=document.createElement('a');expenseAverage.className='transaction-drilldown-link';expenseAverage.href=TransactionDrilldown.url({...base,direction:'spending',label:'Transactions behind average expense size'});expenseAverage.textContent=`Expenses: ${currency.format(expenseCount?outgoings/expenseCount:0)}`;
         average.append(incomeAverage,document.createElement('br'),expenseAverage);
-        if (window.Highcharts) renderChart(spending, previousSpending);
-        return { spending, previousSpending };
+        if (window.Highcharts) renderChart(spending, previousSpending, segmentSpending);
+        return { spending, previousSpending, segmentSpending };
     }
 
     function setCellLabel(cell, label) {
@@ -517,34 +523,69 @@
         } catch (_) { host.hidden = true; }
     }
 
-    function renderChart(spending, previousSpending) {
+    // Sunburst: segments on the inner ring, their categories on the outer ring.
+    // Selecting a category filters the ledger to its spending; selecting a
+    // segment zooms in on it (the breadcrumb returns to all spending).
+    const SEGMENT_COLOURS = ['#4f46e5', '#0f9f92', '#d97706', '#db2777', '#0284c7', '#7c3aed', '#65a30d', '#64748b'];
+    function renderChart(spending, previousSpending, segmentSpending) {
         if (!window.Highcharts || !chartContainer) return;
-        if (state.chart) state.chart.destroy();
-        const data = Object.entries(spending).map(([category, total]) => ({
-            name:category,
-            y:Number(total.toFixed(2)),
-            color:window.getCategoryColor ? getCategoryColor(category) : undefined,
-            change:total - (previousSpending[category] || 0)
-        })).sort((left, right) => right.y - left.y);
-        if (!data.length) {
+        if (state.chart) { state.chart.destroy(); state.chart = null; }
+        const total = Object.values(spending).reduce((sum, value) => sum + value, 0);
+        if (!total) {
             chartContainer.replaceChildren(element('div', 'statement-chart-empty', 'No spending to chart for this selection.'));
             return;
         }
+        if (!window.Highcharts.seriesTypes || !window.Highcharts.seriesTypes.sunburst) {
+            chartContainer.replaceChildren(element('div', 'statement-chart-empty', 'The spending chart could not be loaded.'));
+            return;
+        }
+        const segments = Object.entries(segmentSpending || {})
+            .map(([name, categories]) => ({ name, categories, total:Object.values(categories).reduce((sum, value) => sum + value, 0) }))
+            .sort((left, right) => right.total - left.total);
+        const data = [{ id:'all', parent:'', name:'All spending', color:'transparent' }];
+        segments.forEach((segment, index) => {
+            const segmentId = 'segment-' + index;
+            data.push({ id:segmentId, parent:'all', name:segment.name, color:segment.name === 'Unsegmented' ? '#94a3b8' : SEGMENT_COLOURS[index % SEGMENT_COLOURS.length], kind:'segment' });
+            Object.entries(segment.categories).sort((left, right) => right[1] - left[1]).forEach(([category, amount], position) => {
+                data.push({ id:segmentId + '-' + position, parent:segmentId, name:category, value:Number(amount.toFixed(2)), kind:'category', change:amount - (previousSpending[category] || 0) });
+            });
+        });
         state.chart = Highcharts.chart(chartContainer, {
-            chart:{ type:'pie', height:420, backgroundColor:'transparent' },
+            chart:{ height:440, backgroundColor:'transparent' },
             title:{ text:null },
             credits:{ enabled:false },
-            accessibility:{ enabled:true, description:'Monthly spending by category. Select a slice to view its contributing transactions.' },
-            legend:{ enabled:true, align:'right', verticalAlign:'middle', layout:'vertical', itemMarginBottom:6, itemStyle:{ color:'#475569', fontSize:'10px', fontWeight:'700' } },
-            plotOptions:{ pie:{ innerSize:'64%', borderWidth:3, borderColor:'rgba(255,255,255,.9)', cursor:'pointer', dataLabels:{ enabled:false }, showInLegend:true, point:{ events:{ click:function () {
-                search.value = '';
-                state.query = '';
-                setFilter('spending', this.name, true); } } } } },
+            accessibility:{ enabled:true, description:'Monthly spending by segment (inner ring) and category (outer ring). Select a category to view its transactions, or a segment to zoom in.' },
+            series:[{
+                type:'sunburst',
+                name:'Spending',
+                showInLegend:false,
+                data,
+                allowTraversingTree:true,
+                cursor:'pointer',
+                borderWidth:2,
+                borderColor:'rgba(255,255,255,.9)',
+                breadcrumbs:{ showFullPath:false, format:'← {level.name}', buttonTheme:{ style:{ color:'#4338ca', fontWeight:'600' } } },
+                levels:[
+                    { level:1, levelIsConstant:false, dataLabels:{ format:'{point.name}', style:{ fontSize:'12px', fontWeight:'700', textOutline:'none', color:'#334155' } } },
+                    { level:2, colorByPoint:false, dataLabels:{ rotationMode:'parallel', filter:{ property:'outerArcLength', operator:'>', value:40 }, style:{ fontSize:'11px', fontWeight:'700', textOutline:'none', color:'#fff' } } },
+                    { level:3, colorVariation:{ key:'brightness', to:0.45 }, dataLabels:{ rotationMode:'parallel', filter:{ property:'outerArcLength', operator:'>', value:56 }, style:{ fontSize:'10px', fontWeight:'600', textOutline:'none', color:'#0f172a' } } }
+                ],
+                point:{ events:{ click:function () {
+                    if (this.kind !== 'category') return;
+                    search.value = '';
+                    state.query = '';
+                    setFilter('spending', this.name, true);
+                    return false;
+                } } }
+            }],
             tooltip:{ formatter:function () {
-                const sign = this.point.change >= 0 ? '+' : '−';
-                return `<b>${escapeMarkup(this.point.name)}</b><br>Spend: ${currency.format(this.y)}<br>Month change: ${sign}${currency.format(Math.abs(this.point.change))}<br>Share: ${Highcharts.numberFormat(this.percentage, 1)}%`;
-            } },
-            series:[{ name:'Spending', data }]
+                const point = this.point;
+                if (!point.kind) return `<b>All spending</b><br>${currency.format(total)}`;
+                const share = total ? Highcharts.numberFormat(point.value / total * 100, 1) : '0';
+                if (point.kind === 'segment') return `<b>${escapeMarkup(point.name)}</b><br>Segment spend: ${currency.format(point.value)}<br>Share: ${share}%<br><span style="font-size:10px">Select to zoom in</span>`;
+                const sign = point.change >= 0 ? '+' : '−';
+                return `<b>${escapeMarkup(point.name)}</b><br>Spend: ${currency.format(point.value)}<br>Month change: ${sign}${currency.format(Math.abs(point.change))}<br>Share: ${share}%`;
+            } }
         });
     }
 
@@ -622,7 +663,7 @@
             chartData = renderMetrics(state.transactions, previousRaw.map(normalise), recurring, balance, year, month);
             renderBudgets(year, month, sequence);
             highchartsReady.then(highcharts => {
-                if (highcharts && sequence === loadSequence) renderChart(chartData.spending, chartData.previousSpending);
+                if (highcharts && sequence === loadSequence) renderChart(chartData.spending, chartData.previousSpending, chartData.segmentSpending);
             });
         } catch (error) {
             if (sequence !== loadSequence) return;
