@@ -56,6 +56,16 @@ const assert = require('node:assert/strict');
                     await page.mouse.wheel(0, -400);
                     leftBottom = await movedAbove(bottom - 100);
                 }
+                if (!leftBottom) console.error('Scroll diagnostics:', JSON.stringify(await page.evaluate(() => {
+                    const out = [];
+                    for (let el = document.elementFromPoint(1100, 650); el; el = el.parentElement) {
+                        const cs = getComputedStyle(el);
+                        if (/(auto|scroll|hidden)/.test(cs.overflowY + cs.overflowX) || el.tagName === 'MAIN') {
+                            out.push({ el: el.tagName + '.' + String(el.className).slice(0, 60), oy: cs.overflowY, ox: cs.overflowX, st: el.scrollTop, sh: el.scrollHeight, ch: el.clientHeight, sl: el.scrollLeft, sw: el.scrollWidth, cw: el.clientWidth });
+                        }
+                    }
+                    return out;
+                })));
                 assert.ok(leftBottom, 'Upward wheel scrolling leaves the bottom');
                 await settle();
                 await page.mouse.wheel(0, -400);
