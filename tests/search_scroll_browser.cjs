@@ -25,6 +25,9 @@ const assert = require('node:assert/strict');
                 // Switch theme the way the sidebar's Paper view switch does, including its event.
                 await page.evaluate(value => { document.body.classList.toggle('theme-professional', value); document.dispatchEvent(new CustomEvent('theme-changed', { detail: { professional: value } })); }, paper);
                 const main = page.locator('main');
+                // An overflowing root (e.g. a hidden chart description positioned against
+                // <body>) makes Safari send wheel gestures to the root instead of the panel.
+                assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), 900, 'Nothing stretches the root beyond the shell');
                 assert.ok(await main.evaluate(el => el.firstElementChild.getBoundingClientRect().top <= 13), 'Compact top gutter in both themes');
                 // Allow the table's first layout and the shell's font pass to settle.
                 await page.waitForTimeout(500);
@@ -50,12 +53,7 @@ const assert = require('node:assert/strict');
                 await page.waitForTimeout(700);
                 await page.mouse.move(1100, 650);
                 await page.mouse.wheel(0, -400);
-                let leftBottom = await movedAbove(bottom - 100);
-                if (!leftBottom && name === 'webkit') {
-                    // Headless WebKit occasionally drops the first synthetic event after a latch.
-                    await page.mouse.wheel(0, -400);
-                    leftBottom = await movedAbove(bottom - 100);
-                }
+                const leftBottom = await movedAbove(bottom - 100);
                 if (!leftBottom) console.error('Scroll diagnostics:', JSON.stringify(await page.evaluate(() => {
                     const out = [];
                     for (let el = document.elementFromPoint(1100, 650); el; el = el.parentElement) {
