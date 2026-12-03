@@ -99,9 +99,6 @@ jobs:
             timeout 300 node "$test" || { echo "::error file=$test::Browser test failed"; status=1; }
             echo "::endgroup::"
           done
-          echo "::group::search scroll, Paper first (diagnostic)"
-          SCROLL_ORDER=paper-first timeout 300 node tests/search_scroll_browser.cjs || true
-          echo "::endgroup::"
           exit $status
       - name: Server log
         if: failure()

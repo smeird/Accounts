@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
     for (const [name, engine] of Object.entries({ chromium, webkit })) {
         const browser = await engine.launch({ headless: true });
         try {
-            for (const paper of (process.env.SCROLL_ORDER === 'paper-first' ? [true, false] : [false, true])) {
+            for (const paper of [false, true]) {
                 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
                 await page.route('https://code.highcharts.com/**', route => route.abort());
                 await page.route('**/php_backend/public/**', route => {
@@ -42,6 +42,15 @@ const assert = require('node:assert/strict');
                         if (stable >= 4 || ticks >= 60) { clearInterval(timer); resolve(last); }
                     }, 50);
                 }));
+                // A settled table must not keep rebuilding itself (a redraw loop pins the
+                // workspace scroll position in WebKit's Paper view).
+                const rebuilds = await page.evaluate(() => new Promise(resolve => {
+                    let count = 0;
+                    const observer = new MutationObserver(list => { count += list.filter(m => m.target.classList && m.target.classList.contains('tabulator-table')).length; });
+                    observer.observe(document.querySelector('main'), { subtree: true, childList: true });
+                    setTimeout(() => { observer.disconnect(); resolve(count); }, 1000);
+                }));
+                assert.equal(rebuilds, 0, 'The settled results table does not keep redrawing');
                 await page.mouse.wheel(0, 8000);
                 await page.waitForTimeout(300);
                 const bottom = await settle();
@@ -52,11 +61,10 @@ const assert = require('node:assert/strict');
                 // short while; start the reverse gesture as a fresh one, as a person would.
                 await page.waitForTimeout(700);
                 await page.mouse.move(1100, 650);
-                await page.evaluate(() => { window.__wheels = []; document.addEventListener('wheel', e => window.__wheels.push([Math.round(e.deltaY), e.target.tagName + '.' + String(e.target.className).slice(0, 40), e.defaultPrevented, document.querySelector('main').scrollTop]), { capture: true, passive: true }); });
                 await page.mouse.wheel(0, -400);
                 const leftBottom = await movedAbove(bottom - 100);
                 if (!leftBottom) console.error('Scroll diagnostics:', JSON.stringify(await page.evaluate(() => {
-                    const out = [{ wheels: window.__wheels, at: (el => el && el.tagName + '.' + String(el.className).slice(0, 60))(document.elementFromPoint(1100, 650)) }];
+                    const out = [{ at: (el => el && el.tagName + '.' + String(el.className).slice(0, 60))(document.elementFromPoint(1100, 650)) }];
                     for (let el = document.elementFromPoint(1100, 650); el; el = el.parentElement) {
                         const cs = getComputedStyle(el);
                         if (/(auto|scroll|hidden)/.test(cs.overflowY + cs.overflowX) || el.tagName === 'MAIN') {
@@ -65,27 +73,6 @@ const assert = require('node:assert/strict');
                     }
                     return out;
                 })));
-                if (!leftBottom) {
-                    const top = () => page.evaluate(() => document.querySelector('main').scrollTop);
-                    const probe = async (label, fn) => { const before = await top(); await fn(); await page.waitForTimeout(1200); console.error('probe', label, before, '->', await top()); };
-                    console.error('activity', JSON.stringify(await page.evaluate(() => new Promise(resolve => {
-                        let mutations = 0, resizes = 0, frames = 0, scrolls = 0; const seen = {};
-                        const mo = new MutationObserver(list => { mutations += list.length; list.forEach(m => { const k = (m.target.className || m.target.nodeName) + ':' + m.type + ':' + (m.attributeName || ''); seen[k] = (seen[k] || 0) + 1; }); });
-                        mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-                        const ro = new ResizeObserver(e => { resizes += e.length; }); document.querySelectorAll('main, main *').forEach(el => ro.observe(el));
-                        const main = document.querySelector('main'); main.addEventListener('scroll', () => scrolls++);
-                        main.scrollTop = 0;
-                        const tick = () => { frames++; if (frames < 1e6) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
-                        setTimeout(() => { mo.disconnect(); ro.disconnect(); resolve({ mutations, resizes, frames, scrolls, top: main.scrollTop, anchor: getComputedStyle(main).overflowAnchor, seen: Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 6) }); }, 1000);
-                    }))));
-                    await probe('anchor none + programmatic', () => page.evaluate(() => { const m = document.querySelector('main'); m.style.overflowAnchor = 'none'; m.scrollTop = 200; }));
-                    await probe('same point again', () => page.mouse.wheel(0, -400));
-                    await probe('header area', async () => { await page.mouse.move(700, 120); await page.mouse.wheel(0, -400); });
-                    await probe('sidebar edge of main', async () => { await page.mouse.move(300, 500); await page.mouse.wheel(0, -400); });
-                    await probe('nudge down then up', async () => { await page.mouse.move(1100, 650); await page.mouse.wheel(0, 50); await page.waitForTimeout(500); await page.mouse.wheel(0, -400); });
-                    await probe('programmatic', () => page.evaluate(() => { document.querySelector('main').scrollTop -= 400; }));
-                    await probe('wheel after programmatic', () => page.mouse.wheel(0, -400));
-                }
                 assert.ok(leftBottom, 'Upward wheel scrolling leaves the bottom');
                 await settle();
                 await page.mouse.wheel(0, -400);

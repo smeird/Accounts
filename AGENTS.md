@@ -95,6 +95,7 @@
 - Remaining data views use the shared modern-table adapter in `frontend/js/tabulator-tailwind.js`: conventional tables become labelled card rows on small screens, wide matrix/pivot tables retain horizontal navigation, and classification pills use consistent type colours and visible missing states.
 - Large tag collections use bounded search endpoints and lazy typeahead controls; do not render the complete tag catalogue into native selects.
 - Tabulator is self-hosted and pinned under `frontend/vendor/tabulator`; update every table page and the vendored licence together when changing versions.
+- The shared table adapter replaces Tabulator's container resize observer with a width-only, frame-debounced one: Tabulator 6.5 redraws on every container notification, which loops endlessly when a redraw nudges the container (WebKit Paper) and pins the workspace scroll. Settled tables must not keep redrawing.
 - Keep frozen columns opt-in, decorate rows only via `rowFormatter`, use bounded-height virtual rendering for unpaginated large views, and prefer remote pagination/search for datasets that can grow without a practical bound.
 - Monthly Statement must render its current transaction rows before secondary metrics, comparison data, or chart libraries are awaited.
 - Closed accounts retain their transaction history but have a zero live balance, are excluded from portfolio balance calculations, and ignore imported OFX balance refreshes until reopened.
