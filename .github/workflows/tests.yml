@@ -1,0 +1,103 @@
+name: Tests
+
+# Runs the PHP, JavaScript and browser suites on every push and pull request.
+# Nothing here deploys; the live site still updates through Application Updates.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, pdo_pgsql, mbstring, curl, zip, xml, openssl, zlib
+          coverage: none
+      - name: Lint PHP files
+        run: git ls-files '*.php' | xargs -n1 -P4 php -l > /dev/null
+      - name: Main suite
+        run: php tests/run_tests.php
+      - name: Standalone tests
+        run: |
+          php tests/login_destination_test.php
+          php tests/retirement_tax_test.php
+          php tests/transaction_evidence_test.php
+          php tests/total_assets_test.php
+          php tests/category_assignment_usage_test.php
+      - name: Command-line scripts refuse web requests
+        run: php tests/cli_only_scripts_test.php
+      - name: Installer checks
+        run: bash tests/deploy_installer_test.sh
+
+  javascript:
+    name: JavaScript tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run frontend unit tests
+        run: |
+          status=0
+          for test in frontend/js/*.test.js; do
+            echo "::group::$test"
+            node "$test" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ACCOUNTS_TEST_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, mbstring, curl, xml, openssl, zlib
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium webkit
+      - name: Prepare screenshot folder used by the tests
+        run: sudo mkdir -p /private/tmp && sudo chmod 1777 /private/tmp
+      - name: Start the application server
+        run: |
+          php -S 127.0.0.1:8000 -t . > /tmp/php-server.log 2>&1 &
+          for attempt in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:8000/frontend/offline.html && exit 0; sleep 0.5; done
+          cat /tmp/php-server.log; exit 1
+      - name: Run browser tests
+        run: |
+          status=0
+          for test in tests/*_browser.cjs; do
+            echo "::group::$test"
+            timeout 300 node "$test" || { echo "::error file=$test::Browser test failed"; status=1; }
+            echo "::endgroup::"
+          done
+          exit $status
+      - name: Server log
+        if: failure()
+        run: cat /tmp/php-server.log

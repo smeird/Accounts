@@ -56,6 +56,7 @@
 ## Testing
 - Run `php tests/run_tests.php` to execute the test suite.
 - Run `php tests/cli_only_scripts_test.php` to confirm command-line scripts refuse web requests.
+- GitHub Actions (`.github/workflows/tests.yml`) runs on every push to `main` and every pull request: PHP 8.5 lint, `tests/run_tests.php`, the standalone PHP tests, the CLI guard and installer checks; every `frontend/js/*.test.js`; and every `tests/*_browser.cjs` against `php -S` with Playwright (Chromium and WebKit). Add new standalone or browser tests to that workflow, keep browser tests independent of the developer's machine (they may write screenshots to `/private/tmp`, which CI creates), and keep the suite green before deploying.
 - Manually verify functionality as needed.
 
 ## Commit Guidelines
