@@ -111,10 +111,8 @@
     box-shadow:var(--menu-brand-shadow,0 10px 22px -16px rgba(79,70,229,.75));
 }
 
-.site-menu-brand > div { min-width:0; gap:.16rem; }
+.site-menu-brand > div { min-width:0; }
 .site-menu #site-title { overflow:hidden; color:var(--menu-brand-dark)!important; font-size:.93rem; font-weight:850; letter-spacing:-.035em; line-height:1.15; text-overflow:ellipsis; white-space:nowrap; }
-.site-menu #release-number { align-self:flex-start; margin:0; padding:.12rem .38rem; border:1px solid rgba(99,102,241,.1); border-radius:999px; color:#64748b; background:rgba(238,242,255,.76); font-size:.55rem; font-weight:750; }
-.site-menu #release-number.has-update{border-color:rgba(217,119,6,.22)!important;color:#9a5b0b!important;background:#fff4dc!important}
 
 .site-menu-close { display:none; }
 

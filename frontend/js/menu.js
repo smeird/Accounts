@@ -595,37 +595,6 @@ const attachSidebarSearchHandler = (root = document) => {
             }
           })
           .catch(err => console.error('Untagged count load failed', err));
-
-        const releaseEls = document.querySelectorAll('#release-number');
-        if (releaseEls.length > 0) {
-          fetchNoCache(`${apiBase}/version.php`)
-            .then(r => r.json())
-            .then(v => {
-              // Without a readable git checkout there is no version to show.
-              if (!v.version) { releaseEls.forEach(el => { el.hidden = true; }); return; }
-              const version = v.version;
-              const behind = v.behind;
-              releaseEls.forEach(el => {
-                let text = `v${version}`;
-                if (typeof behind === 'number') {
-                  text += ` (${behind} behind)`;
-                }
-                el.textContent = text;
-                if (Number(behind) > 0) {
-                  el.classList.add('has-update');
-                  el.title = 'Application update available';
-                } else {
-                  el.classList.remove('has-update');
-                  el.removeAttribute('title');
-                }
-              });
-            })
-            .catch(() => {
-              releaseEls.forEach(el => {
-                el.textContent = 'v?';
-              });
-            });
-        }
       })
       .catch(err => console.error('Menu load failed', err));
   }
