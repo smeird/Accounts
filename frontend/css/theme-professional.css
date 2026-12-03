@@ -1089,3 +1089,5 @@ body.theme-professional .ops-main span:is([class*="__icon"],[class*="-icon"],.pr
 body.theme-professional .ops-main .statement-transaction-icon { background:transparent; box-shadow:none; }
 /* Secondary "Fix a tagging mistake" links stay quiet text links in Paper. */
 body.theme-professional .ops-main a:is(.modern-table-fix-link,.statement-fix-link){border-color:transparent!important;background:transparent!important}
+/* Automation Centre's decorative orbit diagram has no place in the flat Paper hero. */
+body.theme-professional .process-hero__visual { display:none; }

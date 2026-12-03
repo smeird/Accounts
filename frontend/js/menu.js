@@ -53,7 +53,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const themeLink = document.createElement('link');
     themeLink.id = 'theme-professional-css';
     themeLink.rel = 'stylesheet';
-    themeLink.href = resolveFrontendAsset('css/theme-professional.css?v=20261202-desktop-polish');
+    themeLink.href = resolveFrontendAsset('css/theme-professional.css?v=20261203-final-polish');
     document.head.appendChild(themeLink);
   }
 
@@ -61,7 +61,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const preferencesLink = document.createElement('link');
     preferencesLink.id = 'interface-preferences-css';
     preferencesLink.rel = 'stylesheet';
-    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261202-desktop-polish');
+    preferencesLink.href = resolveFrontendAsset('css/interface-preferences.css?v=20261203-final-polish');
     document.head.appendChild(preferencesLink);
   }
 
@@ -601,7 +601,9 @@ const attachSidebarSearchHandler = (root = document) => {
           fetchNoCache(`${apiBase}/version.php`)
             .then(r => r.json())
             .then(v => {
-              const version = v.version || 'unknown';
+              // Without a readable git checkout there is no version to show.
+              if (!v.version) { releaseEls.forEach(el => { el.hidden = true; }); return; }
+              const version = v.version;
               const behind = v.behind;
               releaseEls.forEach(el => {
                 let text = `v${version}`;

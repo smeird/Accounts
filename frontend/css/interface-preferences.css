@@ -202,3 +202,6 @@ body.theme-professional .page-header-controls { border-top-color:var(--paper-rul
 .statement-month-step { align-self:flex-end; margin-bottom:.1rem; }
 body.theme-professional .select-stepper__button { background:transparent; }
 @media (max-width:767px) { .select-stepper__button { width:44px; height:44px; } }
+
+/* Chart descriptions stay available to screen readers without a visible caption. */
+.chart-description { position:absolute!important; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }

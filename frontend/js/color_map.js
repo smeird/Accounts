@@ -175,15 +175,20 @@ window.getCategoryColor = getCategoryColor;
 window.getTagColor = getTagColor;
 window.applyChartTheme = applyChartTheme;
 
+// Chart descriptions are alternative text for screen readers. Sections already
+// explain their charts visibly, so the description is visually hidden and
+// linked to its chart rather than repeated as a caption.
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-chart-desc]').forEach(el => {
+    document.querySelectorAll('[data-chart-desc]').forEach((el, index) => {
         const wrapper = document.createElement('div');
         el.parentNode.insertBefore(wrapper, el);
         wrapper.appendChild(el);
 
         const p = document.createElement('p');
-        p.className = 'text-xs text-gray-600 mt-2';
+        p.className = 'sr-only chart-description';
+        p.id = el.id ? el.id + '-description' : 'chart-description-' + (index + 1);
         p.textContent = el.dataset.chartDesc;
         wrapper.appendChild(p);
+        el.setAttribute('aria-describedby', p.id);
     });
 });
