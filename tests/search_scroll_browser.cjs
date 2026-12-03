@@ -68,6 +68,17 @@ const assert = require('node:assert/strict');
                 if (!leftBottom) {
                     const top = () => page.evaluate(() => document.querySelector('main').scrollTop);
                     const probe = async (label, fn) => { const before = await top(); await fn(); await page.waitForTimeout(1200); console.error('probe', label, before, '->', await top()); };
+                    console.error('activity', JSON.stringify(await page.evaluate(() => new Promise(resolve => {
+                        let mutations = 0, resizes = 0, frames = 0, scrolls = 0; const seen = {};
+                        const mo = new MutationObserver(list => { mutations += list.length; list.forEach(m => { const k = (m.target.className || m.target.nodeName) + ':' + m.type + ':' + (m.attributeName || ''); seen[k] = (seen[k] || 0) + 1; }); });
+                        mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+                        const ro = new ResizeObserver(e => { resizes += e.length; }); document.querySelectorAll('main, main *').forEach(el => ro.observe(el));
+                        const main = document.querySelector('main'); main.addEventListener('scroll', () => scrolls++);
+                        main.scrollTop = 0;
+                        const tick = () => { frames++; if (frames < 1e6) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+                        setTimeout(() => { mo.disconnect(); ro.disconnect(); resolve({ mutations, resizes, frames, scrolls, top: main.scrollTop, anchor: getComputedStyle(main).overflowAnchor, seen: Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 6) }); }, 1000);
+                    }))));
+                    await probe('anchor none + programmatic', () => page.evaluate(() => { const m = document.querySelector('main'); m.style.overflowAnchor = 'none'; m.scrollTop = 200; }));
                     await probe('same point again', () => page.mouse.wheel(0, -400));
                     await probe('header area', async () => { await page.mouse.move(700, 120); await page.mouse.wheel(0, -400); });
                     await probe('sidebar edge of main', async () => { await page.mouse.move(300, 500); await page.mouse.wheel(0, -400); });
