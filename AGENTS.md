@@ -34,7 +34,7 @@
 - Use Font Awesome for interface icons.
 - Avoid hardcoding font families; rely on browser defaults.
 - Tabulator tables should apply Tailwind utility classes.
-- Provide popover help for form inputs using `data-help` attributes handled by `frontend/js/input_help.js`.
+- Provide popover help for form inputs using `data-help` attributes handled by `frontend/js/input_help.js`. The popover stays inside the viewport and hides on window resize or any scrolling, so it can never widen the page.
 - Ensure the site remains mobile-friendly: include `<meta name="viewport" content="width=device-width, initial-scale=1.0">` on
   every page and use Tailwind's responsive utilities so navigation and layouts work on small screens.
 - Interactive icons and buttons must include meaningful `aria-label` attributes. A global script copies these to `data-tooltip` attributes and displays Tailwind-styled tooltips.

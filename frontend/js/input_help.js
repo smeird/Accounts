@@ -9,9 +9,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function showHelp(input) {
         helpBox.textContent = input.dataset.help;
         const rect = input.getBoundingClientRect();
-        helpBox.style.left = (rect.left + window.scrollX) + 'px';
         helpBox.style.top = (rect.bottom + window.scrollY) + 'px';
         helpBox.classList.remove('hidden');
+        // Keep the popover inside the viewport so it never widens the page.
+        const maxLeft = Math.max(8, document.documentElement.clientWidth - helpBox.offsetWidth - 8);
+        helpBox.style.left = (Math.min(rect.left, maxLeft) + window.scrollX) + 'px';
     }
 
     // Hide the help popover
@@ -28,6 +30,11 @@ document.addEventListener('DOMContentLoaded', () => {
             el.addEventListener('mouseleave', hideHelp);
         });
     };
+
+    // The popover is placed from the input's position when shown, so hide it once
+    // the layout moves underneath it (window resize or any panel scrolling).
+    window.addEventListener('resize', hideHelp);
+    document.addEventListener('scroll', hideHelp, { capture: true, passive: true });
 
     // Initialise for existing elements
     window.initInputHelp();
