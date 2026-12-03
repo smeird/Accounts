@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
     for (const [name, engine] of Object.entries({ chromium, webkit })) {
         const browser = await engine.launch({ headless: true });
         try {
-            for (const paper of [false, true]) {
+            for (const paper of (process.env.SCROLL_ORDER === 'paper-first' ? [true, false] : [false, true])) {
                 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
                 await page.route('https://code.highcharts.com/**', route => route.abort());
                 await page.route('**/php_backend/public/**', route => {
@@ -52,10 +52,11 @@ const assert = require('node:assert/strict');
                 // short while; start the reverse gesture as a fresh one, as a person would.
                 await page.waitForTimeout(700);
                 await page.mouse.move(1100, 650);
+                await page.evaluate(() => { window.__wheels = []; document.addEventListener('wheel', e => window.__wheels.push([Math.round(e.deltaY), e.target.tagName + '.' + String(e.target.className).slice(0, 40), e.defaultPrevented, document.querySelector('main').scrollTop]), { capture: true, passive: true }); });
                 await page.mouse.wheel(0, -400);
                 const leftBottom = await movedAbove(bottom - 100);
                 if (!leftBottom) console.error('Scroll diagnostics:', JSON.stringify(await page.evaluate(() => {
-                    const out = [];
+                    const out = [{ wheels: window.__wheels, at: (el => el && el.tagName + '.' + String(el.className).slice(0, 60))(document.elementFromPoint(1100, 650)) }];
                     for (let el = document.elementFromPoint(1100, 650); el; el = el.parentElement) {
                         const cs = getComputedStyle(el);
                         if (/(auto|scroll|hidden)/.test(cs.overflowY + cs.overflowX) || el.tagName === 'MAIN') {
