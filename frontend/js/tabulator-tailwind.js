@@ -407,30 +407,6 @@ function tailwindTabulator(element, options) {
     // recalculates them at once instead of shifting the page on a later redraw.
     themedTables.add(table);
 
-    // Tabulator's container observer redraws on every parent resize notification,
-    // even when nothing changed. When a redraw nudges the parent (as in WebKit's
-    // Paper view) that becomes an endless redraw loop that also pins the
-    // workspace scroll position. Redraw only when the container width changes.
-    const resizer = table.modules && table.modules.resizeTable;
-    const container = table.element && table.element.parentNode;
-    if (resizer && resizer.containerObserver && container && typeof ResizeObserver === 'function') {
-        resizer.containerObserver.disconnect();
-        let lastWidth = Math.floor(container.clientWidth);
-        let frame = 0;
-        resizer.containerObserver = new ResizeObserver(function (entries) {
-            const width = Math.floor(entries[0].contentRect.width);
-            if (width === lastWidth) return;
-            lastWidth = width;
-            cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(function () {
-                resizer.containerHeight = container.clientHeight;
-                resizer.containerWidth = container.clientWidth;
-                resizer.redrawTable();
-            });
-        });
-        resizer.containerObserver.observe(container);
-    }
-
     const media = window.matchMedia('(max-width: 720px)');
     const redrawForViewport = function () { table.redraw(); };
     if (typeof media.addEventListener === 'function') media.addEventListener('change', redrawForViewport);

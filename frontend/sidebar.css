@@ -24,6 +24,9 @@
        descriptions) so they cannot stretch the root beyond the shell; Safari
        otherwise routes wheel gestures to the overflowing root. */
     position:relative;
+    /* WebKit's scroll anchoring can snap the workspace back to the bottom when
+       scrolling up past re-rendered table rows (seen in Paper). */
+    overflow-anchor:none;
     overscroll-behavior-y:contain;
     scroll-padding-block-end:max(1.5rem,calc(env(safe-area-inset-bottom) + 1rem));
     -webkit-overflow-scrolling:touch;

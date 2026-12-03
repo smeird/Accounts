@@ -44,7 +44,7 @@ const attachSidebarSearchHandler = (root = document) => {
     const sidebarLink = document.createElement('link');
     sidebarLink.id = 'sidebar-css';
     sidebarLink.rel = 'stylesheet';
-    sidebarLink.href = resolveFrontendAsset('sidebar.css?v=20261203-contain');
+    sidebarLink.href = resolveFrontendAsset('sidebar.css?v=20261203-anchor');
     document.head.appendChild(sidebarLink);
   }
 
