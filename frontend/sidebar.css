@@ -24,6 +24,10 @@
        descriptions) so they cannot stretch the root beyond the shell; Safari
        otherwise routes wheel gestures to the overflowing root. */
     position:relative;
+    /* Keep the workspace an accelerated scroller in WebKit even when Paper removes
+       every composited surface inside it; otherwise reverse wheel scrolling from
+       the bottom can stall. */
+    will-change:scroll-position;
     overscroll-behavior-y:contain;
     scroll-padding-block-end:max(1.5rem,calc(env(safe-area-inset-bottom) + 1rem));
     -webkit-overflow-scrolling:touch;
