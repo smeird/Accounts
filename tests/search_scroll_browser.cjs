@@ -65,6 +65,16 @@ const assert = require('node:assert/strict');
                     }
                     return out;
                 })));
+                if (!leftBottom) {
+                    const top = () => page.evaluate(() => document.querySelector('main').scrollTop);
+                    const probe = async (label, fn) => { const before = await top(); await fn(); await page.waitForTimeout(1200); console.error('probe', label, before, '->', await top()); };
+                    await probe('same point again', () => page.mouse.wheel(0, -400));
+                    await probe('header area', async () => { await page.mouse.move(700, 120); await page.mouse.wheel(0, -400); });
+                    await probe('sidebar edge of main', async () => { await page.mouse.move(300, 500); await page.mouse.wheel(0, -400); });
+                    await probe('nudge down then up', async () => { await page.mouse.move(1100, 650); await page.mouse.wheel(0, 50); await page.waitForTimeout(500); await page.mouse.wheel(0, -400); });
+                    await probe('programmatic', () => page.evaluate(() => { document.querySelector('main').scrollTop -= 400; }));
+                    await probe('wheel after programmatic', () => page.mouse.wheel(0, -400));
+                }
                 assert.ok(leftBottom, 'Upward wheel scrolling leaves the bottom');
                 await settle();
                 await page.mouse.wheel(0, -400);
