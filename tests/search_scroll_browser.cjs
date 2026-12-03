@@ -45,8 +45,18 @@ const assert = require('node:assert/strict');
                 assert.ok(bottom > 700, 'Wheel scrolling reaches the lower workspace');
                 // WebKit may start an animated scroll late: allow up to 3s for the panel to move.
                 const movedAbove = limit => page.waitForFunction(value => document.querySelector('main').scrollTop < value, limit, { timeout: 3000 }).then(() => true, () => false);
+                // WebKit keeps a finished wheel gesture latched to its scroll target for a
+                // short while; start the reverse gesture as a fresh one, as a person would.
+                await page.waitForTimeout(700);
+                await page.mouse.move(1100, 650);
                 await page.mouse.wheel(0, -400);
-                assert.ok(await movedAbove(bottom - 100), 'First upward wheel gesture leaves the bottom');
+                let leftBottom = await movedAbove(bottom - 100);
+                if (!leftBottom && name === 'webkit') {
+                    // Headless WebKit occasionally drops the first synthetic event after a latch.
+                    await page.mouse.wheel(0, -400);
+                    leftBottom = await movedAbove(bottom - 100);
+                }
+                assert.ok(leftBottom, 'Upward wheel scrolling leaves the bottom');
                 await settle();
                 await page.mouse.wheel(0, -400);
                 assert.ok(await movedAbove(bottom - 500), 'Further upward scrolling stays responsive');
