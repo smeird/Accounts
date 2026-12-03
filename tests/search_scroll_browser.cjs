@@ -22,7 +22,8 @@ const assert = require('node:assert/strict');
                 await page.goto((process.env.ACCOUNTS_TEST_URL || 'http://localhost:8000') + '/frontend/search.html', { waitUntil: 'domcontentloaded' });
                 await page.waitForFunction(() => document.getElementById('search-status').textContent === '100 results found');
                 await page.waitForFunction(() => document.querySelector('.app-shell-main') && document.getElementById('theme-professional-css')?.sheet);
-                await page.evaluate(value => document.body.classList.toggle('theme-professional', value), paper);
+                // Switch theme the way the sidebar's Paper view switch does, including its event.
+                await page.evaluate(value => { document.body.classList.toggle('theme-professional', value); document.dispatchEvent(new CustomEvent('theme-changed', { detail: { professional: value } })); }, paper);
                 const main = page.locator('main');
                 assert.ok(await main.evaluate(el => el.firstElementChild.getBoundingClientRect().top <= 13), 'Compact top gutter in both themes');
                 // Allow the table's first layout and the shell's font pass to settle.

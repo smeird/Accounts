@@ -126,6 +126,17 @@ function isTransactionColumnSet(columns) {
     return has(/\b(date|transaction date)\b/) && has(/\b(amount|value)\b/) && has(/\b(description|memo|payee|transaction)\b/);
 }
 
+const themedTables = new Set();
+document.addEventListener('theme-changed', function () {
+    // Recalculate row heights for the new theme, then a normal (non-forced) redraw.
+    themedTables.forEach(function (table) {
+        try {
+            table.getRows().forEach(function (row) { row.normalizeHeight(); });
+            table.redraw();
+        } catch (_) { themedTables.delete(table); }
+    });
+});
+
 function createTagCorrectionLink() {
     const link = document.createElement('a');
     const icon = document.createElement('i');
@@ -391,6 +402,10 @@ function tailwindTabulator(element, options) {
         pager.classList.toggle('is-single-page', pages <= 1);
     };
     ['dataProcessed', 'dataFiltered', 'pageLoaded', 'renderComplete'].forEach(event => table.on(event, syncPaginator));
+
+    // Switching between Glass and Paper changes row heights; redraw so Tabulator
+    // recalculates them at once instead of shifting the page on a later redraw.
+    themedTables.add(table);
 
     const media = window.matchMedia('(max-width: 720px)');
     const redrawForViewport = function () { table.redraw(); };
