@@ -73,6 +73,19 @@ const assert = require('node:assert/strict');
                     }
                     return out;
                 })));
+                if (!leftBottom) console.error('Tabulator activity at bottom:', JSON.stringify(await page.evaluate(() => new Promise(resolve => {
+                    const table = Tabulator.findTable(document.querySelector('.tabulator'))[0];
+                    const counts = {}, sizes = [];
+                    const wrap = (obj, name, label) => { if (!obj || typeof obj[name] !== 'function') return; const orig = obj[name]; obj[name] = function () { counts[label] = (counts[label] || 0) + 1; if (sizes.length < 12) sizes.push(label + ':' + table.element.offsetHeight + 'x' + table.element.offsetWidth + '/' + (table.element.parentNode && table.element.parentNode.offsetHeight)); return orig.apply(this, arguments); }; };
+                    const rt = table.modules.resizeTable;
+                    wrap(rt, 'redrawTable', 'resize.redrawTable'); wrap(rt, 'visibilityChanged', 'resize.visibility');
+                    wrap(table, 'redraw', 'table.redraw'); wrap(table.rowManager, 'redraw', 'rows.redraw'); wrap(table.rowManager, 'reRenderInPosition', 'rows.reRenderInPosition');
+                    wrap(table.rowManager, 'adjustTableSize', 'rows.adjustTableSize'); wrap(table.rowManager, 'renderTable', 'rows.renderTable');
+                    wrap(table.columnManager, 'redraw', 'cols.redraw'); wrap(table.columnManager, 'rerenderColumns', 'cols.rerender');
+                    const r = table.rowManager.renderer; ['rerenderRows', 'renderRows', 'scrollRows', 'resize', 'clearRows'].forEach(n => wrap(r, n, 'renderer.' + n));
+                    const lm = table.modules.layout; wrap(lm, 'layout', 'layout.layout');
+                    setTimeout(() => resolve({ counts, sizes, mode: table.rowManager.getRenderMode(), fixedHeight: table.rowManager.fixedHeight, vis: !!rt.visibilityObserver, cont: !!rt.containerObserver, minH: getComputedStyle(table.element).minHeight, maxH: getComputedStyle(table.element).maxHeight, holder: [table.rowManager.element.scrollHeight, table.rowManager.element.clientHeight, table.rowManager.element.scrollWidth, table.rowManager.element.clientWidth] }), 1000);
+                }))));
                 assert.ok(leftBottom, 'Upward wheel scrolling leaves the bottom');
                 await settle();
                 await page.mouse.wheel(0, -400);
